@@ -110,6 +110,33 @@ export class GameStore {
       throw new Error("至少需要 2 位玩家");
     }
 
+    return this.startRoomGame(room);
+  }
+
+  restartGame(roomCode: string, socketId: string): ActiveQuestionWithAnswer {
+    const room = this.requireRoom(roomCode);
+    this.requireHost(room, socketId);
+    if (room.status !== "finished") {
+      throw new Error("遊戲結束後才能再玩一局");
+    }
+    if (this.connectedPlayers(room).length < 2) {
+      throw new Error("至少需要 2 位玩家");
+    }
+
+    return this.startRoomGame(room);
+  }
+
+  allConnectedPlayersAnswered(roomCode: string): boolean {
+    const room = this.requireRoom(roomCode);
+    if (room.status !== "question") {
+      return false;
+    }
+
+    const connectedPlayers = this.connectedPlayers(room);
+    return connectedPlayers.length > 0 && connectedPlayers.every((player) => room.answers.has(player.id));
+  }
+
+  private startRoomGame(room: InternalRoom): ActiveQuestionWithAnswer {
     for (const player of room.players.values()) {
       player.score = 0;
     }

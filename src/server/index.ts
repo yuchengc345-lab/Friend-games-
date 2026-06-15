@@ -9,6 +9,7 @@ import type {
   CreateRoomPayload,
   JoinRoomPayload,
   NextQuestionPayload,
+  RestartGamePayload,
   SetQuestionCountPayload,
   StartGamePayload,
   SubmitAnswerPayload
@@ -24,6 +25,8 @@ const io = new Server(httpServer, {
 const gameStore = new GameStore();
 const PORT = Number(process.env.PORT ?? 3001);
 const roundTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const nextQuestionTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const RESULT_DELAY_MS = 3000;
 
 function emitError(socketId: string, message: string) {
   io.to(socketId).emit("error:message", message);
@@ -47,6 +50,14 @@ function clearRoundTimer(roomCode: string) {
   }
 }
 
+function clearNextQuestionTimer(roomCode: string) {
+  const timer = nextQuestionTimers.get(roomCode);
+  if (timer) {
+    clearTimeout(timer);
+    nextQuestionTimers.delete(roomCode);
+  }
+}
+
 function finishRound(roomCode: string) {
   clearRoundTimer(roomCode);
   try {
@@ -58,6 +69,8 @@ function finishRound(roomCode: string) {
         room: results.room,
         rankings: results.rankings
       });
+    } else {
+      scheduleNextQuestion(results.room.code);
     }
   } catch {
     // The round may already be finished by a host action or disconnect cleanup.
@@ -67,6 +80,30 @@ function finishRound(roomCode: string) {
 function scheduleRoundFinish(roomCode: string, durationMs: number) {
   clearRoundTimer(roomCode);
   roundTimers.set(roomCode, setTimeout(() => finishRound(roomCode), durationMs + 250));
+}
+
+function scheduleNextQuestion(roomCode: string) {
+  clearNextQuestionTimer(roomCode);
+  nextQuestionTimers.set(
+    roomCode,
+    setTimeout(() => {
+      clearNextQuestionTimer(roomCode);
+      try {
+        const room = gameStore.getPublicRoom(roomCode);
+        const next = gameStore.nextQuestion(roomCode, room.hostId);
+        if ("question" in next) {
+          io.to(next.room.code).emit("game:question", toClientQuestionPayload(next));
+          io.to(next.room.code).emit("room:update", next.room);
+          scheduleRoundFinish(next.room.code, next.durationMs);
+        } else {
+          io.to(next.room.code).emit("game:finished", next);
+          io.to(next.room.code).emit("room:update", next.room);
+        }
+      } catch {
+        // The room may have been restarted or changed while the result delay elapsed.
+      }
+    }, RESULT_DELAY_MS)
+  );
 }
 
 function toClientQuestionPayload(question: ActiveQuestionPayload & { correctIndex?: number }): ActiveQuestionPayload {
@@ -108,6 +145,7 @@ io.on("connection", (socket) => {
 
   socket.on("game:start", (payload: StartGamePayload) => {
     try {
+      clearNextQuestionTimer(payload.roomCode);
       const question = gameStore.startGame(payload.roomCode, socket.id);
       io.to(question.room.code).emit("game:question", toClientQuestionPayload(question));
       emitRoomUpdate(question.room.code);
@@ -121,6 +159,9 @@ io.on("connection", (socket) => {
     try {
       const room = gameStore.submitAnswer(payload.roomCode, socket.id, payload.optionIndex);
       io.to(room.code).emit("room:update", room);
+      if (gameStore.allConnectedPlayersAnswered(room.code)) {
+        finishRound(room.code);
+      }
     } catch (error) {
       handleSocketError(socket.id, error);
     }
@@ -128,6 +169,7 @@ io.on("connection", (socket) => {
 
   socket.on("game:nextQuestion", (payload: NextQuestionPayload) => {
     try {
+      clearNextQuestionTimer(payload.roomCode);
       const next = gameStore.nextQuestion(payload.roomCode, socket.id);
       if ("question" in next) {
         io.to(next.room.code).emit("game:question", toClientQuestionPayload(next));
@@ -137,6 +179,19 @@ io.on("connection", (socket) => {
         io.to(next.room.code).emit("game:finished", next);
         io.to(next.room.code).emit("room:update", next.room);
       }
+    } catch (error) {
+      handleSocketError(socket.id, error);
+    }
+  });
+
+  socket.on("game:restart", (payload: RestartGamePayload) => {
+    try {
+      clearRoundTimer(payload.roomCode);
+      clearNextQuestionTimer(payload.roomCode);
+      const question = gameStore.restartGame(payload.roomCode, socket.id);
+      io.to(question.room.code).emit("game:question", toClientQuestionPayload(question));
+      io.to(question.room.code).emit("room:update", question.room);
+      scheduleRoundFinish(question.room.code, question.durationMs);
     } catch (error) {
       handleSocketError(socket.id, error);
     }
@@ -156,6 +211,9 @@ if (process.env.NODE_ENV === "production") {
   const __dirname = path.dirname(__filename);
   const clientDist = path.resolve(__dirname, "../../client");
   app.use(express.static(clientDist));
+  app.get("/favicon.ico", (_request, response) => {
+    response.status(204).end();
+  });
   app.use((_request, response) => {
     response.sendFile(path.join(clientDist, "index.html"));
   });

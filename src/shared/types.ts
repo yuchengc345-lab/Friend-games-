@@ -104,3 +104,7 @@ export interface SubmitAnswerPayload {
 export interface NextQuestionPayload {
   roomCode: string;
 }
+
+export interface RestartGamePayload {
+  roomCode: string;
+}

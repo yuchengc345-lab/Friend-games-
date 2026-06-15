@@ -135,14 +135,14 @@ export default function App() {
     socket.emit("answer:submit", { roomCode: room.code, optionIndex });
   }
 
-  function nextQuestion() {
-    if (!room) return;
-    socket.emit("game:nextQuestion", { roomCode: room.code });
-  }
-
   async function copyLink() {
     if (!shareLink) return;
     await navigator.clipboard?.writeText(shareLink);
+  }
+
+  function restartGame() {
+    if (!room) return;
+    socket.emit("game:restart", { roomCode: room.code });
   }
 
   function resetLocal() {
@@ -298,13 +298,7 @@ export default function App() {
             ))}
           </div>
           <Ranking rankings={results.rankings} />
-          {isHost ? (
-            <button className="primary" onClick={nextQuestion}>
-              下一題
-            </button>
-          ) : (
-            <p className="muted">等待房主前往下一題</p>
-          )}
+          <p className="muted">下一題會自動開始</p>
         </section>
       ) : null}
 
@@ -313,7 +307,14 @@ export default function App() {
           <p className="eyebrow">最終排名</p>
           <h2>遊戲結束</h2>
           <Ranking rankings={finished.rankings} large />
-          <button onClick={resetLocal}>回首頁</button>
+          {isHost ? (
+            <button className="primary" onClick={restartGame}>
+              再玩一局
+            </button>
+          ) : (
+            <p className="muted">等待房主再開一局</p>
+          )}
+          <button onClick={resetLocal}>離開房間</button>
         </section>
       ) : null}
     </main>

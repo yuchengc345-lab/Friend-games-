@@ -75,4 +75,61 @@ describe("GameStore", () => {
     expect(results.rankings[0].playerId).toBe("socket-2");
     expect(results.rankings[0].score).toBeGreaterThan(results.rankings[1].score);
   });
+
+  it("detects when all connected players have answered", () => {
+    let now = 1000;
+    const store = new GameStore(QUESTION_BANK, { now: () => now });
+    const created = store.createRoom("socket-host", "Host");
+    store.joinRoom(created.room.code, "socket-2", "Two");
+    store.joinRoom(created.room.code, "socket-3", "Three");
+    store.disconnectPlayer("socket-3");
+
+    const question = store.startGame(created.room.code, "socket-host");
+    expect(store.allConnectedPlayersAnswered(created.room.code)).toBe(false);
+
+    now = 1500;
+    store.submitAnswer(created.room.code, "socket-host", question.correctIndex);
+    expect(store.allConnectedPlayersAnswered(created.room.code)).toBe(false);
+
+    now = 2000;
+    store.submitAnswer(created.room.code, "socket-2", question.correctIndex);
+    expect(store.allConnectedPlayersAnswered(created.room.code)).toBe(true);
+  });
+
+  it("restarts a finished game in the same room with the same players and reset scores", () => {
+    let now = 1000;
+    const store = new GameStore(QUESTION_BANK, { now: () => now });
+    const created = store.createRoom("socket-host", "Host");
+    store.joinRoom(created.room.code, "socket-2", "Two");
+    store.setQuestionCount(created.room.code, "socket-host", 5);
+
+    let question = store.startGame(created.room.code, "socket-host");
+    for (let round = 0; round < 5; round += 1) {
+      now += 500;
+      store.submitAnswer(created.room.code, "socket-host", question.correctIndex);
+      now += 500;
+      store.submitAnswer(created.room.code, "socket-2", question.correctIndex);
+      now += 10000;
+      store.finishQuestion(created.room.code);
+      if (round < 4) {
+        now += 1000;
+        const next = store.nextQuestion(created.room.code, "socket-host");
+        if (!("question" in next)) {
+          throw new Error("Expected another question");
+        }
+        question = next;
+      }
+    }
+
+    expect(store.getPublicRoom(created.room.code).status).toBe("finished");
+    expect(store.getPublicRoom(created.room.code).rankings[0].score).toBeGreaterThan(0);
+
+    now += 1000;
+    const restarted = store.restartGame(created.room.code, "socket-host");
+    expect(restarted.room.code).toBe(created.room.code);
+    expect(restarted.room.players).toHaveLength(2);
+    expect(restarted.room.players.every((player) => player.score === 0)).toBe(true);
+    expect(restarted.room.status).toBe("question");
+    expect(restarted.room.currentQuestionIndex).toBe(0);
+  });
 });
