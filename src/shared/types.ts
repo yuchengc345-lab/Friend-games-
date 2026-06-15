@@ -1,0 +1,106 @@
+export type RoomStatus = "lobby" | "question" | "results" | "finished";
+export type QuestionCount = 5 | 8 | 10;
+
+export interface Question {
+  id: string;
+  prompt: string;
+  options: [string, string, string, string];
+  correctIndex: number;
+}
+
+export interface PublicQuestion {
+  id: string;
+  prompt: string;
+  options: [string, string, string, string];
+}
+
+export interface Player {
+  id: string;
+  nickname: string;
+  score: number;
+  connected: boolean;
+  isHost: boolean;
+}
+
+export interface SubmittedAnswer {
+  playerId: string;
+  optionIndex: number;
+  submittedAt: number;
+}
+
+export interface RoundPlayerResult {
+  playerId: string;
+  nickname: string;
+  optionIndex: number | null;
+  isCorrect: boolean;
+  scoreEarned: number;
+  totalScore: number;
+  answeredInMs: number | null;
+}
+
+export interface RankingEntry {
+  playerId: string;
+  nickname: string;
+  score: number;
+  connected: boolean;
+}
+
+export interface PublicRoom {
+  code: string;
+  hostId: string;
+  status: RoomStatus;
+  players: Player[];
+  questionCount: QuestionCount;
+  questionDurationMs: number;
+  currentQuestionIndex: number;
+  totalQuestions: number;
+  rankings: RankingEntry[];
+}
+
+export interface ActiveQuestionPayload {
+  room: PublicRoom;
+  question: PublicQuestion;
+  startedAt: number;
+  serverNow: number;
+  durationMs: number;
+}
+
+export interface ResultsPayload {
+  room: PublicRoom;
+  correctIndex: number;
+  results: RoundPlayerResult[];
+  rankings: RankingEntry[];
+  isFinalQuestion: boolean;
+}
+
+export interface FinishedPayload {
+  room: PublicRoom;
+  rankings: RankingEntry[];
+}
+
+export interface CreateRoomPayload {
+  nickname: string;
+}
+
+export interface JoinRoomPayload {
+  roomCode: string;
+  nickname: string;
+}
+
+export interface SetQuestionCountPayload {
+  roomCode: string;
+  questionCount: QuestionCount;
+}
+
+export interface StartGamePayload {
+  roomCode: string;
+}
+
+export interface SubmitAnswerPayload {
+  roomCode: string;
+  optionIndex: number;
+}
+
+export interface NextQuestionPayload {
+  roomCode: string;
+}
