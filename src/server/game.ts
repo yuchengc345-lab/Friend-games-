@@ -3,13 +3,16 @@ import { calculateQuestionScore } from "../shared/scoring.js";
 import type {
   ActiveQuestionPayload,
   FinishedPayload,
+  LobbyMode,
   Player,
+  PlayerPose,
   PublicRoom,
   Question,
   QuestionCount,
   RankingEntry,
   ResultsPayload,
   RoundPlayerResult,
+  SeatState,
   SubmittedAnswer
 } from "../shared/types.js";
 
@@ -22,6 +25,8 @@ interface InternalRoom {
   hostId: string;
   players: Map<string, Player>;
   status: PublicRoom["status"];
+  lobbyMode: LobbyMode;
+  seats: SeatState[];
   questionCount: QuestionCount;
   questionDurationMs: number;
   questions: Question[];
@@ -38,6 +43,13 @@ interface ActiveQuestionWithAnswer extends ActiveQuestionPayload {
 const DEFAULT_QUESTION_COUNT: QuestionCount = 8;
 const DEFAULT_QUESTION_DURATION_MS = 10000;
 const MAX_PLAYERS = 4;
+const AVATAR_COLORS = ["#2f6fed", "#f06a3a", "#21a67a", "#a855f7"];
+const SPAWN_POSES: PlayerPose[] = [
+  { x: -2.2, z: 1.7, rotation: 0 },
+  { x: -0.7, z: 1.7, rotation: 0 },
+  { x: 0.7, z: 1.7, rotation: 0 },
+  { x: 2.2, z: 1.7, rotation: 0 }
+];
 
 export class GameStore {
   private readonly rooms = new Map<string, InternalRoom>();
@@ -50,12 +62,14 @@ export class GameStore {
   }
 
   createRoom(socketId: string, nickname: string): { room: PublicRoom; player: Player } {
-    const player = this.createPlayer(socketId, nickname, true);
+    const player = this.createPlayer(socketId, nickname, true, 0);
     const room: InternalRoom = {
       code: this.generateRoomCode(),
       hostId: socketId,
       players: new Map([[socketId, player]]),
       status: "lobby",
+      lobbyMode: "living-room",
+      seats: this.createSeats(),
       questionCount: DEFAULT_QUESTION_COUNT,
       questionDurationMs: DEFAULT_QUESTION_DURATION_MS,
       questions: [],
@@ -81,7 +95,7 @@ export class GameStore {
       throw new Error("玩家已在房間中");
     }
 
-    const player = this.createPlayer(socketId, nickname, false);
+    const player = this.createPlayer(socketId, nickname, false, room.players.size);
     room.players.set(socketId, player);
     return { room: this.toPublicRoom(room), player };
   }
@@ -109,18 +123,8 @@ export class GameStore {
     if (this.connectedPlayers(room).length < 2) {
       throw new Error("至少需要 2 位玩家");
     }
-
-    return this.startRoomGame(room);
-  }
-
-  restartGame(roomCode: string, socketId: string): ActiveQuestionWithAnswer {
-    const room = this.requireRoom(roomCode);
-    this.requireHost(room, socketId);
-    if (room.status !== "finished") {
-      throw new Error("遊戲結束後才能再玩一局");
-    }
-    if (this.connectedPlayers(room).length < 2) {
-      throw new Error("至少需要 2 位玩家");
+    if (!this.allConnectedPlayersSeated(roomCode)) {
+      throw new Error("所有玩家坐下後才能開始");
     }
 
     return this.startRoomGame(room);
@@ -136,6 +140,68 @@ export class GameStore {
     return connectedPlayers.length > 0 && connectedPlayers.every((player) => room.answers.has(player.id));
   }
 
+  updatePlayerPose(roomCode: string, socketId: string, pose: PlayerPose): PublicRoom {
+    const room = this.requireRoom(roomCode);
+    const player = this.requirePlayer(room, socketId);
+    if (room.lobbyMode !== "living-room" || player.seated) {
+      return this.toPublicRoom(room);
+    }
+
+    player.pose = {
+      x: this.clamp(pose.x, -4.2, 4.2),
+      z: this.clamp(pose.z, -2.4, 2.6),
+      rotation: Number.isFinite(pose.rotation) ? pose.rotation : player.pose.rotation
+    };
+    return this.toPublicRoom(room);
+  }
+
+  sitPlayer(roomCode: string, socketId: string, seatIndex: number): PublicRoom {
+    const room = this.requireRoom(roomCode);
+    const player = this.requirePlayer(room, socketId);
+    if (room.lobbyMode !== "living-room") {
+      throw new Error("目前不能坐下");
+    }
+    const seat = this.requireSeat(room, seatIndex);
+    if (seat.occupantId && seat.occupantId !== socketId) {
+      throw new Error("座位已被使用");
+    }
+
+    this.releasePlayerSeat(room, socketId);
+    seat.occupantId = socketId;
+    player.seated = true;
+    player.seatIndex = seatIndex;
+    player.pose = this.poseForSeat(seatIndex);
+    return this.toPublicRoom(room);
+  }
+
+  standPlayer(roomCode: string, socketId: string): PublicRoom {
+    const room = this.requireRoom(roomCode);
+    this.requirePlayer(room, socketId);
+    this.releasePlayerSeat(room, socketId);
+    return this.toPublicRoom(room);
+  }
+
+  allConnectedPlayersSeated(roomCode: string): boolean {
+    const room = this.requireRoom(roomCode);
+    const connectedPlayers = this.connectedPlayers(room);
+    return connectedPlayers.length >= 2 && connectedPlayers.every((player) => player.seated);
+  }
+
+  returnToLobby(roomCode: string, socketId: string): PublicRoom {
+    const room = this.requireRoom(roomCode);
+    this.requireHost(room, socketId);
+    if (room.status !== "finished") {
+      throw new Error("遊戲結束後才能回到客廳");
+    }
+
+    this.resetRoomToLivingRoom(room);
+    return this.toPublicRoom(room);
+  }
+
+  restartGame(roomCode: string, socketId: string): PublicRoom {
+    return this.returnToLobby(roomCode, socketId);
+  }
+
   private startRoomGame(room: InternalRoom): ActiveQuestionWithAnswer {
     for (const player of room.players.values()) {
       player.score = 0;
@@ -144,6 +210,7 @@ export class GameStore {
     room.questions = this.questionBank.slice(0, room.questionCount);
     room.currentQuestionIndex = 0;
     room.status = "question";
+    room.lobbyMode = "quiz";
     room.roundStartedAt = this.now();
     room.answers.clear();
     room.lastRoundScores = [];
@@ -209,6 +276,7 @@ export class GameStore {
     room.lastRoundScores = results;
     const isFinalQuestion = room.currentQuestionIndex >= room.questions.length - 1;
     room.status = isFinalQuestion ? "finished" : "results";
+    room.lobbyMode = isFinalQuestion ? "finished" : "quiz";
 
     return {
       room: this.toPublicRoom(room),
@@ -235,6 +303,7 @@ export class GameStore {
 
     room.currentQuestionIndex += 1;
     room.status = "question";
+    room.lobbyMode = "quiz";
     room.roundStartedAt = this.now();
     room.answers.clear();
     room.lastRoundScores = [];
@@ -249,6 +318,7 @@ export class GameStore {
       }
 
       player.connected = false;
+      this.releasePlayerSeat(room, socketId);
       if (room.hostId === socketId) {
         const nextHost = this.connectedPlayers(room)[0];
         if (nextHost) {
@@ -277,7 +347,7 @@ export class GameStore {
     return null;
   }
 
-  private createPlayer(socketId: string, nickname: string, isHost: boolean): Player {
+  private createPlayer(socketId: string, nickname: string, isHost: boolean, avatarIndex: number): Player {
     const cleanNickname = nickname.trim();
     if (!cleanNickname) {
       throw new Error("請輸入暱稱");
@@ -288,7 +358,11 @@ export class GameStore {
       nickname: cleanNickname.slice(0, 20),
       score: 0,
       connected: true,
-      isHost
+      isHost,
+      pose: SPAWN_POSES[avatarIndex % SPAWN_POSES.length],
+      seated: false,
+      seatIndex: null,
+      avatarColor: AVATAR_COLORS[avatarIndex % AVATAR_COLORS.length]
     };
   }
 
@@ -304,6 +378,21 @@ export class GameStore {
     if (room.hostId !== socketId) {
       throw new Error("只有房主可以操作");
     }
+  }
+
+  private requirePlayer(room: InternalRoom, socketId: string): Player {
+    const player = room.players.get(socketId);
+    if (!player) {
+      throw new Error("玩家不在房間中");
+    }
+    return player;
+  }
+
+  private requireSeat(room: InternalRoom, seatIndex: number): SeatState {
+    if (!Number.isInteger(seatIndex) || seatIndex < 0 || seatIndex >= room.seats.length) {
+      throw new Error("座位不存在");
+    }
+    return room.seats[seatIndex];
   }
 
   private connectedPlayers(room: InternalRoom): Player[] {
@@ -335,7 +424,9 @@ export class GameStore {
       code: room.code,
       hostId: room.hostId,
       status: room.status,
+      lobbyMode: room.lobbyMode,
       players: Array.from(room.players.values()),
+      seats: room.seats,
       questionCount: room.questionCount,
       questionDurationMs: room.questionDurationMs,
       currentQuestionIndex: room.currentQuestionIndex,
@@ -353,6 +444,60 @@ export class GameStore {
         connected: player.connected
       }))
       .sort((left, right) => right.score - left.score || left.nickname.localeCompare(right.nickname));
+  }
+
+  private createSeats(): SeatState[] {
+    return Array.from({ length: MAX_PLAYERS }, (_value, index) => ({
+      index,
+      occupantId: null
+    }));
+  }
+
+  private releasePlayerSeat(room: InternalRoom, socketId: string): void {
+    for (const seat of room.seats) {
+      if (seat.occupantId === socketId) {
+        seat.occupantId = null;
+      }
+    }
+    const player = room.players.get(socketId);
+    if (player) {
+      player.seated = false;
+      player.seatIndex = null;
+    }
+  }
+
+  private resetRoomToLivingRoom(room: InternalRoom): void {
+    room.status = "lobby";
+    room.lobbyMode = "living-room";
+    room.questions = [];
+    room.currentQuestionIndex = -1;
+    room.roundStartedAt = 0;
+    room.answers.clear();
+    room.lastRoundScores = [];
+    room.seats = this.createSeats();
+    let connectedIndex = 0;
+    for (const player of room.players.values()) {
+      player.score = 0;
+      player.seated = false;
+      player.seatIndex = null;
+      player.pose = SPAWN_POSES[connectedIndex % SPAWN_POSES.length];
+      connectedIndex += 1;
+    }
+  }
+
+  private poseForSeat(seatIndex: number): PlayerPose {
+    return {
+      x: -2.25 + seatIndex * 1.5,
+      z: -1.25,
+      rotation: Math.PI
+    };
+  }
+
+  private clamp(value: number, min: number, max: number): number {
+    if (!Number.isFinite(value)) {
+      return 0;
+    }
+    return Math.min(max, Math.max(min, value));
   }
 
   private generateRoomCode(): string {

@@ -16,12 +16,13 @@
     "@vitejs/plugin-react": "latest",
     "concurrently": "latest",
     "express": "latest",
+    "react": "latest",
+    "react-dom": "latest",
     "socket.io": "latest",
     "socket.io-client": "latest",
+    "three": "^0.184.0",
     "tsx": "latest",
-    "vite": "latest",
-    "react": "latest",
-    "react-dom": "latest"
+    "vite": "latest"
   },
   "devDependencies": {
     "@testing-library/jest-dom": "latest",

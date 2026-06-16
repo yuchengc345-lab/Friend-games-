@@ -9,10 +9,14 @@ import type {
   CreateRoomPayload,
   JoinRoomPayload,
   NextQuestionPayload,
+  ReturnToLobbyPayload,
   RestartGamePayload,
   SetQuestionCountPayload,
+  SitPlayerPayload,
   StartGamePayload,
-  SubmitAnswerPayload
+  StandPlayerPayload,
+  SubmitAnswerPayload,
+  UpdatePlayerPosePayload
 } from "../shared/types.js";
 
 const app = express();
@@ -34,6 +38,12 @@ function emitError(socketId: string, message: string) {
 
 function emitRoomUpdate(roomCode: string) {
   const room = gameStore.getPublicRoom(roomCode);
+  io.to(roomCode).emit("room:update", room);
+}
+
+function emitLobbyUpdate(roomCode: string) {
+  const room = gameStore.getPublicRoom(roomCode);
+  io.to(roomCode).emit("lobby:update", room);
   io.to(roomCode).emit("room:update", room);
 }
 
@@ -143,6 +153,33 @@ io.on("connection", (socket) => {
     }
   });
 
+  socket.on("player:pose", (payload: UpdatePlayerPosePayload) => {
+    try {
+      const room = gameStore.updatePlayerPose(payload.roomCode, socket.id, payload.pose);
+      socket.to(room.code).emit("lobby:update", room);
+    } catch (error) {
+      handleSocketError(socket.id, error);
+    }
+  });
+
+  socket.on("player:sit", (payload: SitPlayerPayload) => {
+    try {
+      const room = gameStore.sitPlayer(payload.roomCode, socket.id, payload.seatIndex);
+      emitLobbyUpdate(room.code);
+    } catch (error) {
+      handleSocketError(socket.id, error);
+    }
+  });
+
+  socket.on("player:stand", (payload: StandPlayerPayload) => {
+    try {
+      const room = gameStore.standPlayer(payload.roomCode, socket.id);
+      emitLobbyUpdate(room.code);
+    } catch (error) {
+      handleSocketError(socket.id, error);
+    }
+  });
+
   socket.on("game:start", (payload: StartGamePayload) => {
     try {
       clearNextQuestionTimer(payload.roomCode);
@@ -188,10 +225,21 @@ io.on("connection", (socket) => {
     try {
       clearRoundTimer(payload.roomCode);
       clearNextQuestionTimer(payload.roomCode);
-      const question = gameStore.restartGame(payload.roomCode, socket.id);
-      io.to(question.room.code).emit("game:question", toClientQuestionPayload(question));
-      io.to(question.room.code).emit("room:update", question.room);
-      scheduleRoundFinish(question.room.code, question.durationMs);
+      const room = gameStore.restartGame(payload.roomCode, socket.id);
+      io.to(room.code).emit("game:returnedToLobby", room);
+      emitLobbyUpdate(room.code);
+    } catch (error) {
+      handleSocketError(socket.id, error);
+    }
+  });
+
+  socket.on("game:returnToLobby", (payload: ReturnToLobbyPayload) => {
+    try {
+      clearRoundTimer(payload.roomCode);
+      clearNextQuestionTimer(payload.roomCode);
+      const room = gameStore.returnToLobby(payload.roomCode, socket.id);
+      io.to(room.code).emit("game:returnedToLobby", room);
+      emitLobbyUpdate(room.code);
     } catch (error) {
       handleSocketError(socket.id, error);
     }

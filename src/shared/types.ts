@@ -1,5 +1,17 @@
 export type RoomStatus = "lobby" | "question" | "results" | "finished";
 export type QuestionCount = 5 | 8 | 10;
+export type LobbyMode = "living-room" | "quiz" | "finished";
+
+export interface PlayerPose {
+  x: number;
+  z: number;
+  rotation: number;
+}
+
+export interface SeatState {
+  index: number;
+  occupantId: string | null;
+}
 
 export interface Question {
   id: string;
@@ -20,6 +32,10 @@ export interface Player {
   score: number;
   connected: boolean;
   isHost: boolean;
+  pose: PlayerPose;
+  seated: boolean;
+  seatIndex: number | null;
+  avatarColor: string;
 }
 
 export interface SubmittedAnswer {
@@ -49,7 +65,9 @@ export interface PublicRoom {
   code: string;
   hostId: string;
   status: RoomStatus;
+  lobbyMode: LobbyMode;
   players: Player[];
+  seats: SeatState[];
   questionCount: QuestionCount;
   questionDurationMs: number;
   currentQuestionIndex: number;
@@ -106,5 +124,23 @@ export interface NextQuestionPayload {
 }
 
 export interface RestartGamePayload {
+  roomCode: string;
+}
+
+export interface UpdatePlayerPosePayload {
+  roomCode: string;
+  pose: PlayerPose;
+}
+
+export interface SitPlayerPayload {
+  roomCode: string;
+  seatIndex: number;
+}
+
+export interface StandPlayerPayload {
+  roomCode: string;
+}
+
+export interface ReturnToLobbyPayload {
   roomCode: string;
 }

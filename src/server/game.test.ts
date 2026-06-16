@@ -34,6 +34,10 @@ describe("GameStore", () => {
 
     store.joinRoom(created.room.code, "socket-2", "Two");
     expect(() => store.startGame(created.room.code, "socket-2")).toThrow("只有房主可以操作");
+    expect(() => store.startGame(created.room.code, "socket-host")).toThrow("所有玩家坐下後才能開始");
+
+    store.sitPlayer(created.room.code, "socket-host", 0);
+    store.sitPlayer(created.room.code, "socket-2", 1);
 
     const question = store.startGame(created.room.code, "socket-host");
     expect(question.question.options).toHaveLength(4);
@@ -46,6 +50,8 @@ describe("GameStore", () => {
     const store = new GameStore(QUESTION_BANK, { now: () => now });
     const created = store.createRoom("socket-host", "Host");
     store.joinRoom(created.room.code, "socket-2", "Two");
+    store.sitPlayer(created.room.code, "socket-host", 0);
+    store.sitPlayer(created.room.code, "socket-2", 1);
 
     const question = store.startGame(created.room.code, "socket-host");
     now = 3500;
@@ -63,6 +69,8 @@ describe("GameStore", () => {
     const store = new GameStore(QUESTION_BANK, { now: () => now });
     const created = store.createRoom("socket-host", "Host");
     store.joinRoom(created.room.code, "socket-2", "Two");
+    store.sitPlayer(created.room.code, "socket-host", 0);
+    store.sitPlayer(created.room.code, "socket-2", 1);
 
     const question = store.startGame(created.room.code, "socket-host");
     now = 1500;
@@ -83,6 +91,8 @@ describe("GameStore", () => {
     store.joinRoom(created.room.code, "socket-2", "Two");
     store.joinRoom(created.room.code, "socket-3", "Three");
     store.disconnectPlayer("socket-3");
+    store.sitPlayer(created.room.code, "socket-host", 0);
+    store.sitPlayer(created.room.code, "socket-2", 1);
 
     const question = store.startGame(created.room.code, "socket-host");
     expect(store.allConnectedPlayersAnswered(created.room.code)).toBe(false);
@@ -96,12 +106,109 @@ describe("GameStore", () => {
     expect(store.allConnectedPlayersAnswered(created.room.code)).toBe(true);
   });
 
+  it("reserves and releases sofa seats for lobby players", () => {
+    const store = new GameStore(QUESTION_BANK, { now: () => 1000 });
+    const created = store.createRoom("socket-host", "Host");
+    store.joinRoom(created.room.code, "socket-2", "Two");
+
+    const seated = store.sitPlayer(created.room.code, "socket-host", 0);
+    expect(seated.seats[0].occupantId).toBe("socket-host");
+    expect(seated.players.find((player) => player.id === "socket-host")?.seated).toBe(true);
+
+    expect(() => store.sitPlayer(created.room.code, "socket-2", 0)).toThrow("座位已被使用");
+
+    const standing = store.standPlayer(created.room.code, "socket-host");
+    expect(standing.seats[0].occupantId).toBeNull();
+    expect(standing.players.find((player) => player.id === "socket-host")?.seated).toBe(false);
+  });
+
+  it("updates lobby player poses while keeping them inside room bounds", () => {
+    const store = new GameStore(QUESTION_BANK, { now: () => 1000 });
+    const created = store.createRoom("socket-host", "Host");
+
+    const moved = store.updatePlayerPose(created.room.code, "socket-host", { x: 99, z: -99, rotation: 1.25 });
+    const movedHost = moved.players.find((player) => player.id === "socket-host");
+
+    expect(movedHost?.pose).toEqual({ x: 4.2, z: -2.4, rotation: 1.25 });
+
+    store.sitPlayer(created.room.code, "socket-host", 0);
+    const seatedMove = store.updatePlayerPose(created.room.code, "socket-host", { x: 1.5, z: 1.5, rotation: 0 });
+    const seatedHost = seatedMove.players.find((player) => player.id === "socket-host");
+
+    expect(seatedHost?.pose).toEqual({ x: -2.25, z: -1.25, rotation: Math.PI });
+  });
+
+  it("releases a player's sofa seat when they disconnect", () => {
+    const store = new GameStore(QUESTION_BANK, { now: () => 1000 });
+    const created = store.createRoom("socket-host", "Host");
+    store.joinRoom(created.room.code, "socket-2", "Two");
+
+    store.sitPlayer(created.room.code, "socket-2", 1);
+    const room = store.disconnectPlayer("socket-2");
+
+    expect(room?.seats[1].occupantId).toBeNull();
+    expect(room?.players.find((player) => player.id === "socket-2")?.seated).toBe(false);
+  });
+
+  it("requires all connected players to be seated before starting the quiz", () => {
+    const store = new GameStore(QUESTION_BANK, { now: () => 1000 });
+    const created = store.createRoom("socket-host", "Host");
+    store.joinRoom(created.room.code, "socket-2", "Two");
+
+    expect(store.allConnectedPlayersSeated(created.room.code)).toBe(false);
+    expect(() => store.startGame(created.room.code, "socket-host")).toThrow("所有玩家坐下後才能開始");
+
+    store.sitPlayer(created.room.code, "socket-host", 0);
+    store.sitPlayer(created.room.code, "socket-2", 1);
+
+    expect(store.allConnectedPlayersSeated(created.room.code)).toBe(true);
+    const question = store.startGame(created.room.code, "socket-host");
+    expect(question.room.status).toBe("question");
+    expect(question.room.lobbyMode).toBe("quiz");
+  });
+
+  it("returns a finished game to the living room and clears seating before the next round", () => {
+    let now = 1000;
+    const store = new GameStore(QUESTION_BANK, { now: () => now });
+    const created = store.createRoom("socket-host", "Host");
+    store.joinRoom(created.room.code, "socket-2", "Two");
+    store.setQuestionCount(created.room.code, "socket-host", 5);
+    store.sitPlayer(created.room.code, "socket-host", 0);
+    store.sitPlayer(created.room.code, "socket-2", 1);
+
+    let question = store.startGame(created.room.code, "socket-host");
+    for (let round = 0; round < 5; round += 1) {
+      now += 500;
+      store.submitAnswer(created.room.code, "socket-host", question.correctIndex);
+      now += 500;
+      store.submitAnswer(created.room.code, "socket-2", question.correctIndex);
+      now += 10000;
+      store.finishQuestion(created.room.code);
+      if (round < 4) {
+        now += 1000;
+        const next = store.nextQuestion(created.room.code, "socket-host");
+        if (!("question" in next)) {
+          throw new Error("Expected another question");
+        }
+        question = next;
+      }
+    }
+
+    const lobby = store.returnToLobby(created.room.code, "socket-host");
+    expect(lobby.status).toBe("lobby");
+    expect(lobby.lobbyMode).toBe("living-room");
+    expect(lobby.players.every((player) => player.score === 0 && !player.seated)).toBe(true);
+    expect(lobby.seats.every((seat) => seat.occupantId === null)).toBe(true);
+  });
+
   it("restarts a finished game in the same room with the same players and reset scores", () => {
     let now = 1000;
     const store = new GameStore(QUESTION_BANK, { now: () => now });
     const created = store.createRoom("socket-host", "Host");
     store.joinRoom(created.room.code, "socket-2", "Two");
     store.setQuestionCount(created.room.code, "socket-host", 5);
+    store.sitPlayer(created.room.code, "socket-host", 0);
+    store.sitPlayer(created.room.code, "socket-2", 1);
 
     let question = store.startGame(created.room.code, "socket-host");
     for (let round = 0; round < 5; round += 1) {
@@ -126,10 +233,10 @@ describe("GameStore", () => {
 
     now += 1000;
     const restarted = store.restartGame(created.room.code, "socket-host");
-    expect(restarted.room.code).toBe(created.room.code);
-    expect(restarted.room.players).toHaveLength(2);
-    expect(restarted.room.players.every((player) => player.score === 0)).toBe(true);
-    expect(restarted.room.status).toBe("question");
-    expect(restarted.room.currentQuestionIndex).toBe(0);
+    expect(restarted.code).toBe(created.room.code);
+    expect(restarted.players).toHaveLength(2);
+    expect(restarted.players.every((player) => player.score === 0 && !player.seated)).toBe(true);
+    expect(restarted.status).toBe("lobby");
+    expect(restarted.lobbyMode).toBe("living-room");
   });
 });

@@ -3,10 +3,12 @@ import { io } from "socket.io-client";
 import type {
   ActiveQuestionPayload,
   FinishedPayload,
+  PlayerPose,
   PublicRoom,
   QuestionCount,
   ResultsPayload
 } from "../shared/types";
+import LivingRoomLobby from "./lobby/LivingRoomLobby";
 
 const socket = io();
 const questionCounts: QuestionCount[] = [5, 8, 10];
@@ -32,6 +34,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [now, setNow] = useState(Date.now());
   const [serverOffsetMs, setServerOffsetMs] = useState(0);
+  const [nearbySeatIndex, setNearbySeatIndex] = useState<number | null>(null);
 
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 250);
@@ -62,6 +65,20 @@ export default function App() {
 
     socket.on("room:update", (nextRoom: PublicRoom) => {
       setRoom(nextRoom);
+    });
+
+    socket.on("lobby:update", (nextRoom: PublicRoom) => {
+      setRoom(nextRoom);
+    });
+
+    socket.on("game:returnedToLobby", (nextRoom: PublicRoom) => {
+      setRoom(nextRoom);
+      setActiveQuestion(null);
+      setResults(null);
+      setFinished(null);
+      setSelectedOption(null);
+      setNearbySeatIndex(null);
+      setError("");
     });
 
     socket.on("game:question", (question: ActiveQuestionPayload) => {
@@ -104,6 +121,7 @@ export default function App() {
   const currentPlayer = room?.players.find((player) => player.id === playerId) ?? null;
 
   const screen = useMemo(() => {
+    if (room?.lobbyMode === "living-room") return "living-room";
     if (finished) return "finished";
     if (results) return "results";
     if (activeQuestion) return "question";
@@ -129,6 +147,21 @@ export default function App() {
     socket.emit("game:start", { roomCode: room.code });
   }
 
+  function sendPose(pose: PlayerPose) {
+    if (!room) return;
+    socket.emit("player:pose", { roomCode: room.code, pose });
+  }
+
+  function sitPlayer(seatIndex: number) {
+    if (!room) return;
+    socket.emit("player:sit", { roomCode: room.code, seatIndex });
+  }
+
+  function standPlayer() {
+    if (!room) return;
+    socket.emit("player:stand", { roomCode: room.code });
+  }
+
   function submitAnswer(optionIndex: number) {
     if (!room || selectedOption !== null || remainingMs <= 0) return;
     setSelectedOption(optionIndex);
@@ -142,7 +175,7 @@ export default function App() {
 
   function restartGame() {
     if (!room) return;
-    socket.emit("game:restart", { roomCode: room.code });
+    socket.emit("game:returnToLobby", { roomCode: room.code });
   }
 
   function resetLocal() {
@@ -243,6 +276,23 @@ export default function App() {
         </section>
       ) : null}
 
+      {screen === "living-room" && room ? (
+        <LivingRoomLobby
+          room={room}
+          playerId={playerId}
+          isHost={isHost}
+          shareLink={shareLink}
+          nearbySeatIndex={nearbySeatIndex}
+          onNearbySeatChange={setNearbySeatIndex}
+          onPose={sendPose}
+          onSit={sitPlayer}
+          onStand={standPlayer}
+          onSetQuestionCount={setQuestionCount}
+          onStart={startGame}
+          onCopyLink={copyLink}
+        />
+      ) : null}
+
       {screen === "question" && room && activeQuestion ? (
         <section className="game-layout">
           <div className="question-band">
@@ -309,10 +359,10 @@ export default function App() {
           <Ranking rankings={finished.rankings} large />
           {isHost ? (
             <button className="primary" onClick={restartGame}>
-              再玩一局
+              回客廳再玩
             </button>
           ) : (
-            <p className="muted">等待房主再開一局</p>
+            <p className="muted">等待房主帶大家回客廳</p>
           )}
           <button onClick={resetLocal}>離開房間</button>
         </section>
