@@ -1,6 +1,7 @@
 export type RoomStatus = "lobby" | "question" | "results" | "finished";
 export type QuestionCount = 5 | 8 | 10;
 export type LobbyMode = "living-room" | "quiz" | "finished";
+export type QuestionCategory = "文學" | "地理" | "生活" | "科學" | "生物" | "歷史" | "藝術" | "常識";
 
 export interface PlayerPose {
   x: number;
@@ -15,6 +16,7 @@ export interface SeatState {
 
 export interface Question {
   id: string;
+  category: QuestionCategory;
   prompt: string;
   options: [string, string, string, string];
   correctIndex: number;
@@ -22,6 +24,7 @@ export interface Question {
 
 export interface PublicQuestion {
   id: string;
+  category: QuestionCategory;
   prompt: string;
   options: [string, string, string, string];
 }

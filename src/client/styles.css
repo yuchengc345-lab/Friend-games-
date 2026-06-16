@@ -423,6 +423,20 @@ input {
   transition: width 180ms linear;
 }
 
+.question-category {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  margin-bottom: 12px;
+  border: 1px solid #bfd0ec;
+  border-radius: 999px;
+  padding: 0 12px;
+  background: #edf4ff;
+  color: #244279;
+  font-size: 0.9rem;
+  font-weight: 900;
+}
+
 .question-band h2 {
   font-size: clamp(1.5rem, 4vw, 2.5rem);
   line-height: 1.18;

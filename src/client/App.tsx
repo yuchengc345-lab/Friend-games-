@@ -305,6 +305,7 @@ export default function App() {
             <div className="timer-track">
               <span style={{ width: `${Math.max(0, Math.min(100, (remainingMs / activeQuestion.durationMs) * 100))}%` }} />
             </div>
+            <div className="question-category">題目類型：{activeQuestion.question.category}</div>
             <h2>{activeQuestion.question.prompt}</h2>
           </div>
 
