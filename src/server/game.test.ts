@@ -45,7 +45,7 @@ describe("GameStore", () => {
     expect(question.room.totalQuestions).toBe(8);
   });
 
-  it("adds a speed-based score for a correct answer", () => {
+  it("adds a base score plus speed score for a correct answer", () => {
     let now = 1000;
     const store = new GameStore(QUESTION_BANK, { now: () => now });
     const created = store.createRoom("socket-host", "Host");
@@ -60,8 +60,59 @@ describe("GameStore", () => {
     const results = store.finishQuestion(created.room.code);
 
     const hostResult = results.results.find((result) => result.playerId === "socket-host");
-    expect(hostResult?.scoreEarned).toBe(75);
+    expect(hostResult?.scoreEarned).toBe(85);
     expect(results.room.rankings[0].playerId).toBe("socket-host");
+  });
+
+  it("adds a consecutive correct answer bonus and resets it after a wrong answer", () => {
+    let now = 1000;
+    const store = new GameStore(QUESTION_BANK, { now: () => now });
+    const created = store.createRoom("socket-host", "Host");
+    store.joinRoom(created.room.code, "socket-2", "Two");
+    store.setQuestionCount(created.room.code, "socket-host", 5);
+    store.sitPlayer(created.room.code, "socket-host", 0);
+    store.sitPlayer(created.room.code, "socket-2", 1);
+
+    let question = store.startGame(created.room.code, "socket-host");
+    now = 4000;
+    store.submitAnswer(created.room.code, "socket-host", question.correctIndex);
+    store.submitAnswer(created.room.code, "socket-2", question.correctIndex);
+    now = 11000;
+    let results = store.finishQuestion(created.room.code);
+    expect(results.results.find((result) => result.playerId === "socket-host")?.scoreEarned).toBe(82);
+
+    now = 12000;
+    const second = store.nextQuestion(created.room.code, "socket-host");
+    if (!("question" in second)) throw new Error("Expected second question");
+    question = second;
+    now = 15000;
+    store.submitAnswer(created.room.code, "socket-host", question.correctIndex);
+    store.submitAnswer(created.room.code, "socket-2", question.correctIndex);
+    now = 22000;
+    results = store.finishQuestion(created.room.code);
+    expect(results.results.find((result) => result.playerId === "socket-host")?.scoreEarned).toBe(87);
+
+    now = 23000;
+    const third = store.nextQuestion(created.room.code, "socket-host");
+    if (!("question" in third)) throw new Error("Expected third question");
+    question = third;
+    now = 26000;
+    store.submitAnswer(created.room.code, "socket-host", (question.correctIndex + 1) % 4);
+    store.submitAnswer(created.room.code, "socket-2", question.correctIndex);
+    now = 33000;
+    results = store.finishQuestion(created.room.code);
+    expect(results.results.find((result) => result.playerId === "socket-host")?.scoreEarned).toBe(0);
+
+    now = 34000;
+    const fourth = store.nextQuestion(created.room.code, "socket-host");
+    if (!("question" in fourth)) throw new Error("Expected fourth question");
+    question = fourth;
+    now = 37000;
+    store.submitAnswer(created.room.code, "socket-host", question.correctIndex);
+    store.submitAnswer(created.room.code, "socket-2", question.correctIndex);
+    now = 44000;
+    results = store.finishQuestion(created.room.code);
+    expect(results.results.find((result) => result.playerId === "socket-host")?.scoreEarned).toBe(82);
   });
 
   it("shuffles questions before starting a round", () => {

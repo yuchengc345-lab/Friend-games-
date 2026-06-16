@@ -34,6 +34,7 @@ interface InternalRoom {
   currentQuestionIndex: number;
   roundStartedAt: number;
   answers: Map<string, SubmittedAnswer>;
+  correctStreaks: Map<string, number>;
   lastRoundScores: RoundPlayerResult[];
 }
 
@@ -79,6 +80,7 @@ export class GameStore {
       currentQuestionIndex: -1,
       roundStartedAt: 0,
       answers: new Map(),
+      correctStreaks: new Map(),
       lastRoundScores: []
     };
 
@@ -216,6 +218,7 @@ export class GameStore {
     room.lobbyMode = "quiz";
     room.roundStartedAt = this.now();
     room.answers.clear();
+    room.correctStreaks.clear();
     room.lastRoundScores = [];
     return this.toActiveQuestion(room);
   }
@@ -258,12 +261,15 @@ export class GameStore {
         answeredInMs !== null &&
         answeredInMs >= 0 &&
         answeredInMs < room.questionDurationMs;
+      const correctStreak = isCorrect ? (room.correctStreaks.get(player.id) ?? 0) + 1 : 0;
       const scoreEarned = calculateQuestionScore({
         isCorrect,
         elapsedMs: answeredInMs ?? room.questionDurationMs,
-        durationMs: room.questionDurationMs
+        durationMs: room.questionDurationMs,
+        correctStreak
       });
 
+      room.correctStreaks.set(player.id, correctStreak);
       player.score += scoreEarned;
       return {
         playerId: player.id,
@@ -485,6 +491,7 @@ export class GameStore {
     room.currentQuestionIndex = -1;
     room.roundStartedAt = 0;
     room.answers.clear();
+    room.correctStreaks.clear();
     room.lastRoundScores = [];
     room.seats = this.createSeats();
     let connectedIndex = 0;
