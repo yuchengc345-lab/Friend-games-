@@ -1,6 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import type { PublicRoom } from "../../shared/types";
 import LivingRoomLobby from "./LivingRoomLobby";
@@ -84,6 +85,22 @@ function renderLobby(room: PublicRoom = baseRoom, overrides: Partial<ComponentPr
   );
 }
 
+function normalizeCss(css: string) {
+  return css.replace(/\s+/g, " ").trim();
+}
+
+function expectCssRule(css: string, selector: string, declarations: string[]) {
+  const selectorStart = css.indexOf(`${selector} {`);
+  expect(selectorStart).toBeGreaterThanOrEqual(0);
+
+  const ruleEnd = css.indexOf("}", selectorStart);
+  const rule = css.slice(selectorStart, ruleEnd);
+
+  declarations.forEach((declaration) => {
+    expect(rule).toContain(declaration);
+  });
+}
+
 describe("LivingRoomLobby", () => {
   it("shows seating progress, camera hint, and player readiness states", () => {
     renderLobby();
@@ -149,5 +166,44 @@ describe("LivingRoomLobby", () => {
     expect(button).toBeEnabled();
     fireEvent.click(button);
     expect(onSit).toHaveBeenCalledWith(2);
+  });
+
+  it("keeps mobile lobby HUD controls clear of the lower-left joystick", () => {
+    const css = normalizeCss(readFileSync("src/client/styles.css", "utf8"));
+    const mobileCss = css.slice(css.indexOf("@media (max-width: 760px)"));
+
+    expect(mobileCss).toContain("@media (max-width: 760px)");
+    expectCssRule(mobileCss, ".lobby-top-actions", [
+      "width: 100%;",
+      "justify-content: space-between;",
+      "gap: 6px;"
+    ]);
+    expectCssRule(mobileCss, ".ready-badge", [
+      "flex: 1;",
+      "min-width: 0;",
+      "padding: 7px 8px;",
+      "font-size: 0.78rem;",
+      "text-align: center;"
+    ]);
+    expectCssRule(mobileCss, ".lobby-camera-hint", [
+      "display: inline-flex;",
+      "justify-content: center;",
+      "font-size: 0.78rem;"
+    ]);
+    expectCssRule(mobileCss, ".lobby-hud-side", [
+      "top: auto;",
+      "right: 10px;",
+      "bottom: 104px;",
+      "width: min(292px, calc(100% - 112px));",
+      "max-height: 34%;",
+      "padding: 10px;"
+    ]);
+    expectCssRule(mobileCss, ".lobby-hud-bottom", [
+      "left: 10px;",
+      "right: 10px;",
+      "bottom: 10px;",
+      "justify-content: flex-end;",
+      "padding: 10px;"
+    ]);
   });
 });

@@ -947,20 +947,29 @@ input {
   .lobby-top-actions {
     width: 100%;
     justify-content: space-between;
+    gap: 6px;
   }
 
   .ready-badge {
     flex: 1;
     min-width: 0;
+    padding: 7px 8px;
+    font-size: 0.78rem;
     text-align: center;
+  }
+
+  .lobby-camera-hint {
+    display: inline-flex;
+    justify-content: center;
+    font-size: 0.78rem;
   }
 
   .lobby-hud-side {
     top: auto;
     right: 10px;
-    bottom: 96px;
-    width: min(300px, calc(100% - 20px));
-    max-height: 36%;
+    bottom: 104px;
+    width: min(292px, calc(100% - 112px));
+    max-height: 34%;
     padding: 10px;
   }
 
@@ -968,7 +977,7 @@ input {
     left: 10px;
     right: 10px;
     bottom: 10px;
-    justify-content: space-between;
+    justify-content: flex-end;
     padding: 10px;
   }
 
