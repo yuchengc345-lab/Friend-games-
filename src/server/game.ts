@@ -18,6 +18,7 @@ import type {
 
 interface GameStoreOptions {
   now?: () => number;
+  random?: () => number;
 }
 
 interface InternalRoom {
@@ -55,10 +56,12 @@ export class GameStore {
   private readonly rooms = new Map<string, InternalRoom>();
   private readonly questionBank: Question[];
   private readonly now: () => number;
+  private readonly random: () => number;
 
   constructor(questionBank: Question[] = QUESTION_BANK, options: GameStoreOptions = {}) {
     this.questionBank = questionBank;
     this.now = options.now ?? Date.now;
+    this.random = options.random ?? Math.random;
   }
 
   createRoom(socketId: string, nickname: string): { room: PublicRoom; player: Player } {
@@ -207,7 +210,7 @@ export class GameStore {
       player.score = 0;
     }
 
-    room.questions = this.questionBank.slice(0, room.questionCount);
+    room.questions = this.shuffleQuestions(this.questionBank).slice(0, room.questionCount);
     room.currentQuestionIndex = 0;
     room.status = "question";
     room.lobbyMode = "quiz";
@@ -405,6 +408,15 @@ export class GameStore {
       throw new Error("找不到目前題目");
     }
     return question;
+  }
+
+  private shuffleQuestions(questions: Question[]): Question[] {
+    const shuffled = [...questions];
+    for (let index = shuffled.length - 1; index > 0; index -= 1) {
+      const swapIndex = Math.floor(this.random() * (index + 1));
+      [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+    }
+    return shuffled;
   }
 
   private toActiveQuestion(room: InternalRoom): ActiveQuestionWithAnswer {

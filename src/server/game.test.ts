@@ -64,6 +64,21 @@ describe("GameStore", () => {
     expect(results.room.rankings[0].playerId).toBe("socket-host");
   });
 
+  it("shuffles questions before starting a round", () => {
+    const questions = QUESTION_BANK.slice(0, 8);
+    const store = new GameStore(questions, { now: () => 1000, random: () => 0 });
+    const created = store.createRoom("socket-host", "Host");
+    store.joinRoom(created.room.code, "socket-2", "Two");
+    store.setQuestionCount(created.room.code, "socket-host", 5);
+    store.sitPlayer(created.room.code, "socket-host", 0);
+    store.sitPlayer(created.room.code, "socket-2", 1);
+
+    const question = store.startGame(created.room.code, "socket-host");
+
+    expect(question.question.id).not.toBe(questions[0].id);
+    expect(question.room.totalQuestions).toBe(5);
+  });
+
   it("sorts final rankings by total score descending", () => {
     let now = 1000;
     const store = new GameStore(QUESTION_BANK, { now: () => now });

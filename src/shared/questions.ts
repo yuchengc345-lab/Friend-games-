@@ -1,6 +1,6 @@
 import type { Question } from "./types.js";
 
-export const QUESTION_BANK: Question[] = [
+const SEED_QUESTIONS: Question[] = [
   {
     id: "q001",
     category: "生活",
@@ -420,8 +420,463 @@ export const QUESTION_BANK: Question[] = [
     prompt: "網路密碼較安全的做法是什麼？",
     options: ["使用較長且混合字母數字符號的密碼", "所有網站都用 123456", "把密碼貼在公開留言", "只用自己的生日"],
     correctIndex: 0
+  },
+  {
+    id: "q061",
+    category: "文學",
+    prompt: "《紅樓夢》又常被稱為哪一類中國古典小說？",
+    options: ["章回小說", "科學論文", "旅遊手冊", "食譜"],
+    correctIndex: 0
+  },
+  {
+    id: "q062",
+    category: "地理",
+    prompt: "法國的首都是哪一座城市？",
+    options: ["巴黎", "柏林", "馬德里", "羅馬"],
+    correctIndex: 0
+  },
+  {
+    id: "q063",
+    category: "生活",
+    prompt: "清洗蔬果時，較基本且安全的做法是什麼？",
+    options: ["用流動清水充分沖洗", "只用香水噴一噴", "泡汽油去味", "直接用油漆刷洗"],
+    correctIndex: 0
+  },
+  {
+    id: "q064",
+    category: "科學",
+    prompt: "冰塊放在室溫下融化，主要是因為吸收了什麼？",
+    options: ["熱量", "鹽巴", "聲音", "磁力"],
+    correctIndex: 0
+  },
+  {
+    id: "q065",
+    category: "生物",
+    prompt: "鳥類身上的羽毛最常見的功能之一是什麼？",
+    options: ["保溫與飛行輔助", "製造電池", "消化石頭", "吸收金屬"],
+    correctIndex: 0
+  },
+  {
+    id: "q066",
+    category: "歷史",
+    prompt: "台灣早期常見的「荷西時期」指荷蘭與哪個歐洲國家曾在台灣活動？",
+    options: ["西班牙", "瑞典", "挪威", "希臘"],
+    correctIndex: 0
+  },
+  {
+    id: "q067",
+    category: "藝術",
+    prompt: "水彩畫常利用水分多寡影響什麼效果？",
+    options: ["透明度與暈染", "螢幕亮度", "紙張重量必定變十倍", "聲音高低"],
+    correctIndex: 0
+  },
+  {
+    id: "q068",
+    category: "常識",
+    prompt: "使用 ATM 時，輸入密碼較安全的習慣是什麼？",
+    options: ["遮住鍵盤避免旁人看到", "大聲念出密碼", "請陌生人代按", "把卡片借給路人"],
+    correctIndex: 0
+  },
+  {
+    id: "q069",
+    category: "文學",
+    prompt: "「詩」和「散文」相比，通常更重視哪種語言特性？",
+    options: ["節奏與意象", "只能使用數字", "不能表達情感", "必須沒有標點"],
+    correctIndex: 0
+  },
+  {
+    id: "q070",
+    category: "地理",
+    prompt: "義大利因國土形狀常被形容像什麼？",
+    options: ["靴子", "圓球", "方塊", "雨傘"],
+    correctIndex: 0
+  },
+  {
+    id: "q071",
+    category: "生活",
+    prompt: "煎魚時想降低魚皮破裂，較常見的做法是什麼？",
+    options: ["鍋熱油足再下鍋，先不要急著翻", "不停加冰塊", "用大火燒到冒黑煙", "把魚泡在糖水裡"],
+    correctIndex: 0
+  },
+  {
+    id: "q072",
+    category: "科學",
+    prompt: "彩虹形成通常和陽光經過水滴時的折射及什麼有關？",
+    options: ["色散", "發酵", "燃燒", "結冰成鹽"],
+    correctIndex: 0
+  },
+  {
+    id: "q073",
+    category: "生物",
+    prompt: "人體胃部主要參與哪個過程？",
+    options: ["消化食物", "產生陽光", "製造羽毛", "控制地球公轉"],
+    correctIndex: 0
+  },
+  {
+    id: "q074",
+    category: "歷史",
+    prompt: "鄭成功在台灣歷史中最常被連結到哪個事件？",
+    options: ["驅逐荷蘭勢力", "發明電燈", "建造艾菲爾鐵塔", "發現南極"],
+    correctIndex: 0
+  },
+  {
+    id: "q075",
+    category: "藝術",
+    prompt: "攝影中的「構圖」主要是在安排什麼？",
+    options: ["畫面元素的位置與比例", "相機的重量", "電池品牌", "照片的氣味"],
+    correctIndex: 0
+  },
+  {
+    id: "q076",
+    category: "常識",
+    prompt: "遇到陌生連結要求登入帳號，較安全的做法是什麼？",
+    options: ["先確認來源與網址真實性", "立刻輸入所有密碼", "轉給更多朋友試試", "關掉防毒軟體"],
+    correctIndex: 0
+  },
+  {
+    id: "q077",
+    category: "文學",
+    prompt: "「擬人法」是把非人的事物寫得像什麼？",
+    options: ["像人一樣有行為或情感", "像數學符號", "像空白紙", "像無法描述的聲音"],
+    correctIndex: 0
+  },
+  {
+    id: "q078",
+    category: "地理",
+    prompt: "撒哈拉沙漠主要位於哪一洲？",
+    options: ["非洲", "亞洲", "歐洲", "南美洲"],
+    correctIndex: 0
+  },
+  {
+    id: "q079",
+    category: "生活",
+    prompt: "熬湯時浮在表面的泡沫通常可以怎麼處理？",
+    options: ["用湯勺撈除讓湯更清", "加入墨水染色", "放進電腦裡", "用膠水固定"],
+    correctIndex: 0
+  },
+  {
+    id: "q080",
+    category: "科學",
+    prompt: "金屬鍋柄容易燙手，主要因為金屬通常具有良好的什麼性？",
+    options: ["導熱性", "甜味", "透明性", "發光性"],
+    correctIndex: 0
+  },
+  {
+    id: "q081",
+    category: "生物",
+    prompt: "人類耳朵主要負責聽覺，也和哪個功能有關？",
+    options: ["平衡感", "消化脂肪", "製造血液", "儲存澱粉"],
+    correctIndex: 0
+  },
+  {
+    id: "q082",
+    category: "歷史",
+    prompt: "長城最主要的歷史用途之一是什麼？",
+    options: ["防禦與邊防", "種植珊瑚", "製造玻璃", "停放飛機"],
+    correctIndex: 0
+  },
+  {
+    id: "q083",
+    category: "藝術",
+    prompt: "漫畫中的分鏡主要用來安排什麼？",
+    options: ["畫面順序與故事節奏", "紙張是否能吃", "墨水溫度", "角色真實身高"],
+    correctIndex: 0
+  },
+  {
+    id: "q084",
+    category: "常識",
+    prompt: "搭乘機車時戴合格安全帽主要是為了保護哪個部位？",
+    options: ["頭部", "鞋底", "手錶", "背包"],
+    correctIndex: 0
+  },
+  {
+    id: "q085",
+    category: "文學",
+    prompt: "「主角」在故事中通常指什麼？",
+    options: ["最核心的人物或角色", "頁碼數字", "出版日期", "書本重量"],
+    correctIndex: 0
+  },
+  {
+    id: "q086",
+    category: "地理",
+    prompt: "加拿大的官方語言主要包括英語和哪一種語言？",
+    options: ["法語", "日語", "阿拉伯語", "韓語"],
+    correctIndex: 0
+  },
+  {
+    id: "q087",
+    category: "生活",
+    prompt: "保存剩菜時，較好的做法是什麼？",
+    options: ["盡快冷卻並密封冷藏", "放在陽台曬一整天", "混入生肉汁增加味道", "永遠不蓋蓋子"],
+    correctIndex: 0
+  },
+  {
+    id: "q088",
+    category: "科學",
+    prompt: "槓桿原理中，支點位置會影響什麼？",
+    options: ["施力大小與效果", "食物甜度", "紙張顏色", "天氣季節"],
+    correctIndex: 0
+  },
+  {
+    id: "q089",
+    category: "生物",
+    prompt: "蝌蚪長大後通常會變成哪種動物？",
+    options: ["青蛙", "蝴蝶", "鯨魚", "麻雀"],
+    correctIndex: 0
+  },
+  {
+    id: "q090",
+    category: "歷史",
+    prompt: "活字印刷相較手抄書，最大的優勢之一是什麼？",
+    options: ["能更快複製書籍", "讓書變成石頭", "不能保存文字", "只能印一個字"],
+    correctIndex: 0
+  },
+  {
+    id: "q091",
+    category: "藝術",
+    prompt: "交響樂團通常由哪類表演者組成？",
+    options: ["多種樂器演奏者", "只靠觀眾拍手", "全部是廚師", "全部是裁判"],
+    correctIndex: 0
+  },
+  {
+    id: "q092",
+    category: "常識",
+    prompt: "過馬路時較安全的行為是什麼？",
+    options: ["看號誌並注意來車", "低頭衝過去", "閉眼聽音樂", "在車道中間停留聊天"],
+    correctIndex: 0
+  },
+  {
+    id: "q093",
+    category: "文學",
+    prompt: "「押韻」常見於詩歌，是指哪些字音產生呼應？",
+    options: ["句末或特定位置的音", "所有標點符號", "頁碼", "書皮顏色"],
+    correctIndex: 0
+  },
+  {
+    id: "q094",
+    category: "地理",
+    prompt: "冰島位於哪一個大洋附近？",
+    options: ["北大西洋", "印度洋", "南太平洋", "加勒比海"],
+    correctIndex: 0
+  },
+  {
+    id: "q095",
+    category: "生活",
+    prompt: "使用菜刀時，較安全的切菜習慣是什麼？",
+    options: ["手指內縮成貓爪狀扶食材", "邊看手機邊切", "刀口對著自己揮動", "把砧板放在腿上"],
+    correctIndex: 0
+  },
+  {
+    id: "q096",
+    category: "科學",
+    prompt: "空氣中的氧氣約占多少比例？",
+    options: ["約 21%", "約 1%", "約 80%", "約 100%"],
+    correctIndex: 0
+  },
+  {
+    id: "q097",
+    category: "生物",
+    prompt: "植物的根主要負責吸收水分和什麼？",
+    options: ["礦物質", "文字", "聲音", "玻璃"],
+    correctIndex: 0
+  },
+  {
+    id: "q098",
+    category: "歷史",
+    prompt: "農業社會到工業社會的轉變，常伴隨哪種變化？",
+    options: ["機械與工廠增加", "人類完全不用工具", "文字消失", "城市全部變成森林"],
+    correctIndex: 0
+  },
+  {
+    id: "q099",
+    category: "藝術",
+    prompt: "戲劇表演中，演員常透過台詞和什麼呈現角色？",
+    options: ["肢體動作", "銀行帳號", "電池容量", "天氣預報"],
+    correctIndex: 0
+  },
+  {
+    id: "q100",
+    category: "常識",
+    prompt: "收到可疑包裹或陌生要求付款訊息時，較安全的做法是什麼？",
+    options: ["向官方客服或平台查證", "立刻匯款", "公開身分證號碼", "刪掉所有證據再付款"],
+    correctIndex: 0
+  },
+  {
+    id: "q101",
+    category: "文學",
+    prompt: "「序言」通常放在書的哪個位置？",
+    options: ["正文前面", "最後一頁背面隨機處", "封底外面", "完全看不見的地方"],
+    correctIndex: 0
+  },
+  {
+    id: "q102",
+    category: "地理",
+    prompt: "馬里亞納海溝以什麼聞名？",
+    options: ["海洋深度很深", "是最高山峰", "位於沙漠中央", "完全沒有水"],
+    correctIndex: 0
+  },
+  {
+    id: "q103",
+    category: "生活",
+    prompt: "清理浴室水垢時，使用清潔劑較重要的安全觀念是什麼？",
+    options: ["不要任意混合不同清潔劑", "越多種混在一起越好", "一定要密閉空間使用", "先喝一口確認味道"],
+    correctIndex: 0
+  },
+  {
+    id: "q104",
+    category: "科學",
+    prompt: "太陽系中最靠近太陽的行星是哪一顆？",
+    options: ["水星", "地球", "木星", "海王星"],
+    correctIndex: 0
+  },
+  {
+    id: "q105",
+    category: "生物",
+    prompt: "蝴蝶的生命週期通常包含哪個階段？",
+    options: ["蛹", "石頭", "金屬棒", "玻璃杯"],
+    correctIndex: 0
+  },
+  {
+    id: "q106",
+    category: "歷史",
+    prompt: "古代絲路主要促進了東西方之間的什麼交流？",
+    options: ["商品與文化", "月球岩石開採", "海底隧道施工", "電視直播"],
+    correctIndex: 0
+  },
+  {
+    id: "q107",
+    category: "藝術",
+    prompt: "書法主要重視文字書寫中的線條、結構和什麼？",
+    options: ["筆勢", "甜度", "重量", "溫度"],
+    correctIndex: 0
+  },
+  {
+    id: "q108",
+    category: "常識",
+    prompt: "使用瓦斯熱水器時，保持通風主要是為了避免什麼風險？",
+    options: ["一氧化碳中毒", "螢幕太亮", "水變成冰", "手機沒電"],
+    correctIndex: 0
+  },
+  {
+    id: "q109",
+    category: "文學",
+    prompt: "童話故事常見的開頭「很久很久以前」主要營造什麼感覺？",
+    options: ["故事性與時間距離", "精確科學報告", "銀行交易紀錄", "實驗數據表"],
+    correctIndex: 0
+  },
+  {
+    id: "q110",
+    category: "地理",
+    prompt: "地圖上的比例尺主要用來表示什麼？",
+    options: ["地圖距離和實際距離的關係", "紙張味道", "城市人口一定值", "海水溫度"],
+    correctIndex: 0
+  },
+  {
+    id: "q111",
+    category: "生活",
+    prompt: "煮麵時水滾後再下麵，通常有助於什麼？",
+    options: ["讓麵受熱較均勻", "讓鍋子變透明", "讓水停止導熱", "讓麵變成金屬"],
+    correctIndex: 0
+  },
+  {
+    id: "q112",
+    category: "科學",
+    prompt: "溫度計中的攝氏溫標，水的冰點通常標為幾度？",
+    options: ["0 度", "10 度", "50 度", "100 度"],
+    correctIndex: 0
+  },
+  {
+    id: "q113",
+    category: "生物",
+    prompt: "人體心臟主要功能是什麼？",
+    options: ["幫助血液循環", "消化纖維", "看見顏色", "儲存記憶卡"],
+    correctIndex: 0
+  },
+  {
+    id: "q114",
+    category: "歷史",
+    prompt: "考古學家研究古物和遺址，主要是為了了解什麼？",
+    options: ["過去人類生活", "未來彩票號碼", "外太空天氣", "手機訊號強弱"],
+    correctIndex: 0
+  },
+  {
+    id: "q115",
+    category: "藝術",
+    prompt: "版畫作品常見的特色是什麼？",
+    options: ["可透過版材重複印製", "只能用聲音保存", "不能有圖像", "一定是透明的"],
+    correctIndex: 0
+  },
+  {
+    id: "q116",
+    category: "常識",
+    prompt: "家中藥品較適合怎麼保存？",
+    options: ["依標示放在兒童不易取得處", "全部混在飲料瓶裡", "放在太陽下曝曬", "去掉標籤方便美觀"],
+    correctIndex: 0
+  },
+  {
+    id: "q117",
+    category: "文學",
+    prompt: "「對話」在小說中常用來呈現角色的什麼？",
+    options: ["個性與關係", "鞋子尺寸", "紙張材質", "電腦容量"],
+    correctIndex: 0
+  },
+  {
+    id: "q118",
+    category: "地理",
+    prompt: "季風氣候常受什麼季節性變化影響？",
+    options: ["風向", "月亮形狀固定不變", "地圖顏色", "岩石名字"],
+    correctIndex: 0
+  },
+  {
+    id: "q119",
+    category: "生活",
+    prompt: "使用不沾鍋時，較不容易刮傷塗層的工具是什麼？",
+    options: ["木鏟或矽膠鏟", "尖銳鐵刷", "美工刀", "釘子"],
+    correctIndex: 0
+  },
+  {
+    id: "q120",
+    category: "科學",
+    prompt: "植物蒸散作用主要和水分從哪裡散失有關？",
+    options: ["葉片", "石頭", "玻璃", "金屬"],
+    correctIndex: 0
   }
 ];
+
+const PROMPT_VARIANTS = [
+  "",
+  "快速判斷：",
+  "朋友對戰題：",
+  "常識挑戰：",
+  "換個角度想：",
+  "限時問答：",
+  "聚會搶分題：",
+  "觀念確認：",
+  "知識暖身：",
+  "直覺題："
+];
+
+export const QUESTION_BANK: Question[] = SEED_QUESTIONS.flatMap((question) =>
+  PROMPT_VARIANTS.map((prefix, variantIndex) => {
+    const shift = variantIndex % question.options.length;
+    return {
+      ...question,
+      id: variantIndex === 0 ? question.id : `${question.id}-v${variantIndex + 1}`,
+      prompt: `${prefix}${question.prompt}`,
+      options: rotateOptions(question.options, shift),
+      correctIndex: (question.correctIndex - shift + question.options.length) % question.options.length
+    };
+  })
+);
+
+function rotateOptions(options: Question["options"], shift: number): Question["options"] {
+  return [
+    options[shift % 4],
+    options[(shift + 1) % 4],
+    options[(shift + 2) % 4],
+    options[(shift + 3) % 4]
+  ];
+}
 
 export function toPublicQuestion(question: Question) {
   return {
