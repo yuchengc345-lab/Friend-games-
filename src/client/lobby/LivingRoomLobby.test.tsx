@@ -1,0 +1,143 @@
+import "@testing-library/jest-dom/vitest";
+import { render, screen } from "@testing-library/react";
+import type { ComponentProps } from "react";
+import { describe, expect, it, vi } from "vitest";
+import type { PublicRoom } from "../../shared/types";
+import LivingRoomLobby from "./LivingRoomLobby";
+
+vi.mock("./LivingRoomScene", () => ({
+  default: () => <div data-testid="living-room-scene" />
+}));
+
+const baseRoom: PublicRoom = {
+  code: "A1B2C3",
+  hostId: "host",
+  status: "lobby",
+  lobbyMode: "living-room",
+  questionCount: 5,
+  questionDurationMs: 15000,
+  currentQuestionIndex: 0,
+  totalQuestions: 5,
+  rankings: [],
+  seats: [
+    { index: 0, occupantId: "host" },
+    { index: 1, occupantId: null },
+    { index: 2, occupantId: null },
+    { index: 3, occupantId: null }
+  ],
+  players: [
+    {
+      id: "host",
+      nickname: "自己",
+      score: 0,
+      connected: true,
+      isHost: true,
+      pose: { x: 0, z: 0, rotation: 0 },
+      seated: true,
+      seatIndex: 0,
+      avatarColor: "#ef4444"
+    },
+    {
+      id: "friend-1",
+      nickname: "朋友一",
+      score: 0,
+      connected: true,
+      isHost: false,
+      pose: { x: 1, z: 0, rotation: 0 },
+      seated: false,
+      seatIndex: null,
+      avatarColor: "#3b82f6"
+    },
+    {
+      id: "friend-2",
+      nickname: "朋友二",
+      score: 0,
+      connected: false,
+      isHost: false,
+      pose: { x: 2, z: 0, rotation: 0 },
+      seated: false,
+      seatIndex: null,
+      avatarColor: "#f59e0b"
+    }
+  ]
+};
+
+const noop = () => undefined;
+
+function renderLobby(room: PublicRoom = baseRoom, overrides: Partial<ComponentProps<typeof LivingRoomLobby>> = {}) {
+  return render(
+    <LivingRoomLobby
+      room={room}
+      playerId="host"
+      isHost
+      shareLink="http://localhost:3001/?room=A1B2C3"
+      nearbySeatIndex={null}
+      onNearbySeatChange={noop}
+      onPose={noop}
+      onSit={noop}
+      onStand={noop}
+      onSetQuestionCount={noop}
+      onStart={noop}
+      onCopyLink={noop}
+      {...overrides}
+    />
+  );
+}
+
+describe("LivingRoomLobby", () => {
+  it("shows seating progress, camera hint, and player readiness states", () => {
+    renderLobby();
+
+    expect(screen.getByText("1 / 2 已就座")).toBeInTheDocument();
+    expect(screen.getByText("拖曳右側轉鏡頭")).toBeInTheDocument();
+    expect(screen.getByText("自己")).toBeInTheDocument();
+    expect(screen.getByText(/房主 · 已就座/)).toBeInTheDocument();
+    expect(screen.getByText("朋友一")).toBeInTheDocument();
+    expect(screen.getByText("移動中")).toBeInTheDocument();
+    expect(screen.getByText("朋友二")).toBeInTheDocument();
+    expect(screen.getByText("離線")).toBeInTheDocument();
+  });
+
+  it("keeps the host start button disabled until all connected players are seated", () => {
+    renderLobby();
+
+    expect(screen.getByRole("button", { name: "開始遊戲" })).toBeDisabled();
+    expect(screen.getByText("還需要坐下：朋友一")).toBeInTheDocument();
+  });
+
+  it("shows a ready host start state when every connected player is seated", () => {
+    const readyRoom: PublicRoom = {
+      ...baseRoom,
+      seats: [
+        { index: 0, occupantId: "host" },
+        { index: 1, occupantId: "friend-1" },
+        { index: 2, occupantId: null },
+        { index: 3, occupantId: null }
+      ],
+      players: baseRoom.players.map((player) =>
+        player.id === "friend-1" ? { ...player, seated: true, seatIndex: 1 } : player
+      )
+    };
+
+    renderLobby(readyRoom);
+
+    expect(screen.getByText("2 / 2 已就座")).toBeInTheDocument();
+    expect(screen.getByText("全員就座，可以開始")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "開始遊戲" })).toBeEnabled();
+  });
+
+  it("shows the sit action when the current player is near an empty sofa", () => {
+    const standingRoom: PublicRoom = {
+      ...baseRoom,
+      seats: baseRoom.seats.map((seat) => (seat.index === 0 ? { ...seat, occupantId: null } : seat)),
+      players: baseRoom.players.map((player) =>
+        player.id === "host" ? { ...player, seated: false, seatIndex: null } : player
+      )
+    };
+
+    renderLobby(standingRoom, { nearbySeatIndex: 2 });
+
+    expect(screen.getByText("沙發 3")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "坐下" })).toBeEnabled();
+  });
+});
