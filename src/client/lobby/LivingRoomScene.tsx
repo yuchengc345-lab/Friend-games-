@@ -17,6 +17,10 @@ interface AvatarObjects {
   label: THREE.Sprite;
 }
 
+interface SeatMarkerObjects {
+  mesh: THREE.Mesh;
+}
+
 const MOVE_SPEED = 2.25;
 const CAMERA_DISTANCE = 5.2;
 const CAMERA_HEIGHT = 3.2;
@@ -68,6 +72,7 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
     buildRoom(scene);
 
     const avatars = new Map<string, AvatarObjects>();
+    const seatMarkers = createSeatMarkers(scene);
     const keys = new Set<string>();
     const joystickElement = mount.querySelector<HTMLDivElement>(".joystick-hint");
     const drag = { active: false, lastX: 0, cameraYaw: 0 };
@@ -185,6 +190,7 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
           currentNearbySeat = nearbySeat;
           onNearbySeatChangeRef.current(nearbySeat);
         }
+        updateSeatMarkers(seatMarkers, currentRoom, currentNearbySeat);
         updateCamera(camera, me.pose, drag.cameraYaw);
       }
 
@@ -205,6 +211,16 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
       renderer.domElement.removeEventListener("pointercancel", pointerUp);
       for (const avatar of avatars.values()) {
         disposeGroup(avatar.group);
+      }
+      for (const marker of seatMarkers.values()) {
+        scene.remove(marker.mesh);
+        marker.mesh.geometry.dispose();
+        const material = marker.mesh.material;
+        if (Array.isArray(material)) {
+          material.forEach((item) => item.dispose());
+        } else {
+          material.dispose();
+        }
       }
       if (mount.contains(renderer.domElement)) {
         mount.removeChild(renderer.domElement);
@@ -235,36 +251,116 @@ function buildRoom(scene: THREE.Scene) {
   });
   const frameMaterial = new THREE.MeshStandardMaterial({ color: "#a7b7ca", roughness: 0.45 });
   const sofaMaterial = new THREE.MeshStandardMaterial({ color: "#4464a8", roughness: 0.7 });
+  const rugMaterial = new THREE.MeshStandardMaterial({ color: "#31446f", roughness: 0.72 });
+  const sofaAccentMaterial = new THREE.MeshStandardMaterial({ color: "#6f8fd0", roughness: 0.65 });
   const tvMaterial = new THREE.MeshStandardMaterial({ color: "#101722", roughness: 0.45 });
+  const lightMaterial = new THREE.MeshStandardMaterial({ color: "#65d4ff", emissive: "#1d8fd1", emissiveIntensity: 1.4 });
+  const hillMaterial = new THREE.MeshStandardMaterial({ color: "#78a974", roughness: 0.9 });
+  const cityMaterial = new THREE.MeshStandardMaterial({ color: "#9fb0c6", roughness: 0.7 });
 
   const floor = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.12, 6.2), floorMaterial);
   floor.position.set(0, -0.06, 0);
   floor.receiveShadow = true;
   scene.add(floor);
 
+  addOutdoorScenery(scene, hillMaterial, cityMaterial);
+  addRug(scene, rugMaterial);
+
   addGlassWall(scene, new THREE.Vector3(0, 1.55, -3.05), new THREE.Vector3(9.5, 3.1, 0.08), glassMaterial, frameMaterial);
   addGlassWall(scene, new THREE.Vector3(-4.75, 1.55, 0), new THREE.Vector3(0.08, 3.1, 6.2), glassMaterial, frameMaterial);
   addGlassWall(scene, new THREE.Vector3(4.75, 1.55, 0), new THREE.Vector3(0.08, 3.1, 6.2), glassMaterial, frameMaterial);
 
   for (const seat of SEAT_TRANSFORMS) {
-    const base = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.35, 0.85), sofaMaterial);
-    base.position.set(seat.x, 0.2, seat.z);
-    base.castShadow = true;
-    scene.add(base);
-
-    const back = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.85, 0.18), sofaMaterial);
-    back.position.set(seat.x, 0.62, seat.z - 0.42);
-    back.castShadow = true;
-    scene.add(back);
+    addSofa(scene, seat, sofaMaterial, sofaAccentMaterial);
   }
 
-  const tv = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.35, 0.12), tvMaterial);
-  tv.position.set(0, 1.15, 2.35);
-  tv.rotation.y = Math.PI;
-  scene.add(tv);
+  addQuizDisplayWall(scene, tvMaterial, lightMaterial);
+}
 
-  const stand = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.35, 0.45), new THREE.MeshStandardMaterial({ color: "#7a5b42" }));
-  stand.position.set(0, 0.25, 2.55);
+function addOutdoorScenery(
+  scene: THREE.Scene,
+  hillMaterial: THREE.Material,
+  cityMaterial: THREE.Material
+) {
+  const hillBack = new THREE.Mesh(new THREE.BoxGeometry(11, 1.3, 0.18), hillMaterial);
+  hillBack.position.set(0, 0.58, -4.45);
+  scene.add(hillBack);
+
+  const hillSide = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.05, 7.2), hillMaterial);
+  hillSide.position.set(-6.1, 0.48, 0);
+  scene.add(hillSide);
+
+  for (let i = 0; i < 9; i += 1) {
+    const height = 0.45 + (i % 4) * 0.18;
+    const block = new THREE.Mesh(new THREE.BoxGeometry(0.42, height, 0.32), cityMaterial);
+    block.position.set(-3.9 + i * 0.95, height / 2, -4.02);
+    scene.add(block);
+  }
+}
+
+function addRug(scene: THREE.Scene, material: THREE.Material) {
+  const rug = new THREE.Mesh(new THREE.BoxGeometry(5.7, 0.035, 1.65), material);
+  rug.position.set(0, 0.01, 0.6);
+  rug.receiveShadow = true;
+  scene.add(rug);
+}
+
+function addSofa(
+  scene: THREE.Scene,
+  seat: { x: number; z: number },
+  sofaMaterial: THREE.Material,
+  accentMaterial: THREE.Material
+) {
+  const group = new THREE.Group();
+  group.position.set(seat.x, 0, seat.z);
+
+  const base = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.34, 0.88), sofaMaterial);
+  base.position.set(0, 0.2, 0);
+  base.castShadow = true;
+  group.add(base);
+
+  const back = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.82, 0.18), sofaMaterial);
+  back.position.set(0, 0.62, -0.44);
+  back.castShadow = true;
+  group.add(back);
+
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.54, 0.88), sofaMaterial);
+    arm.position.set(side * 0.71, 0.42, 0);
+    arm.castShadow = true;
+    group.add(arm);
+  }
+
+  const cushion = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.08, 0.62), accentMaterial);
+  cushion.position.set(0, 0.42, 0.08);
+  cushion.castShadow = true;
+  group.add(cushion);
+
+  scene.add(group);
+}
+
+function addQuizDisplayWall(
+  scene: THREE.Scene,
+  tvMaterial: THREE.Material,
+  lightMaterial: THREE.Material
+) {
+  const panel = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.65, 0.14), tvMaterial);
+  panel.position.set(0, 1.25, 2.34);
+  panel.rotation.y = Math.PI;
+  scene.add(panel);
+
+  const header = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.12, 0.08), lightMaterial);
+  header.position.set(0, 1.92, 2.24);
+  scene.add(header);
+
+  for (const x of [-1.35, 1.35]) {
+    const sideLight = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.32, 0.08), lightMaterial);
+    sideLight.position.set(x, 1.25, 2.23);
+    scene.add(sideLight);
+  }
+
+  const stand = new THREE.Mesh(new THREE.BoxGeometry(3.15, 0.34, 0.5), new THREE.MeshStandardMaterial({ color: "#70583f" }));
+  stand.position.set(0, 0.25, 2.58);
   scene.add(stand);
 }
 
@@ -320,6 +416,45 @@ function getFixedJoystickCenter(rect: DOMRect) {
     x: isMobile ? 78 : 80,
     y: rect.height - (isMobile ? 168 : 150)
   };
+}
+
+function createSeatMarkers(scene: THREE.Scene) {
+  const markers = new Map<number, SeatMarkerObjects>();
+  for (const seat of SEAT_TRANSFORMS) {
+    const mesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.32, 0.32, 0.025, 28),
+      new THREE.MeshStandardMaterial({ color: "#f6d66f", emissive: "#000000", roughness: 0.45 })
+    );
+    mesh.position.set(seat.x, 0.035, seat.z + 0.62);
+    scene.add(mesh);
+    markers.set(seat.index, { mesh });
+  }
+  return markers;
+}
+
+function updateSeatMarkers(
+  markers: Map<number, SeatMarkerObjects>,
+  room: PublicRoom,
+  nearbySeatIndex: number | null
+) {
+  for (const seat of room.seats) {
+    const marker = markers.get(seat.index);
+    if (!marker) continue;
+    const material = marker.mesh.material as THREE.MeshStandardMaterial;
+    if (seat.index === nearbySeatIndex) {
+      material.color.set("#facc15");
+      material.emissive.set("#f59e0b");
+      material.emissiveIntensity = 0.7;
+    } else if (seat.occupantId) {
+      material.color.set("#34d399");
+      material.emissive.set("#047857");
+      material.emissiveIntensity = 0.35;
+    } else {
+      material.color.set("#e5e7eb");
+      material.emissive.set("#000000");
+      material.emissiveIntensity = 0;
+    }
+  }
 }
 
 function syncAvatars(scene: THREE.Scene, avatars: Map<string, AvatarObjects>, players: Player[]) {
