@@ -69,7 +69,7 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
     key.castShadow = true;
     scene.add(key);
 
-    buildRoom(scene);
+    const roomGroup = buildRoom(scene);
 
     const avatars = new Map<string, AvatarObjects>();
     const seatMarkers = createSeatMarkers(scene);
@@ -184,15 +184,17 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
         }
       }
 
+      let nearbySeatForMarkers: number | null = null;
       if (me) {
         const nearbySeat = findNearbySeat(me, currentRoom);
         if (nearbySeat !== currentNearbySeat) {
           currentNearbySeat = nearbySeat;
           onNearbySeatChangeRef.current(nearbySeat);
         }
-        updateSeatMarkers(seatMarkers, currentRoom, currentNearbySeat);
+        nearbySeatForMarkers = currentNearbySeat;
         updateCamera(camera, me.pose, drag.cameraYaw);
       }
+      updateSeatMarkers(seatMarkers, currentRoom, nearbySeatForMarkers);
 
       renderer.render(scene, camera);
       animationFrame = requestAnimationFrame(animate);
@@ -209,6 +211,8 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
       renderer.domElement.removeEventListener("pointermove", pointerMove);
       renderer.domElement.removeEventListener("pointerup", pointerUp);
       renderer.domElement.removeEventListener("pointercancel", pointerUp);
+      scene.remove(roomGroup);
+      disposeGroup(roomGroup);
       for (const avatar of avatars.values()) {
         disposeGroup(avatar.group);
       }
@@ -239,6 +243,9 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
 }
 
 function buildRoom(scene: THREE.Scene) {
+  const roomGroup = new THREE.Group();
+  scene.add(roomGroup);
+
   const floorMaterial = new THREE.MeshStandardMaterial({ color: "#d8c9b1", roughness: 0.8 });
   const glassMaterial = new THREE.MeshPhysicalMaterial({
     color: "#dcecff",
@@ -261,52 +268,53 @@ function buildRoom(scene: THREE.Scene) {
   const floor = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.12, 6.2), floorMaterial);
   floor.position.set(0, -0.06, 0);
   floor.receiveShadow = true;
-  scene.add(floor);
+  roomGroup.add(floor);
 
-  addOutdoorScenery(scene, hillMaterial, cityMaterial);
-  addRug(scene, rugMaterial);
+  addOutdoorScenery(roomGroup, hillMaterial, cityMaterial);
+  addRug(roomGroup, rugMaterial);
 
-  addGlassWall(scene, new THREE.Vector3(0, 1.55, -3.05), new THREE.Vector3(9.5, 3.1, 0.08), glassMaterial, frameMaterial);
-  addGlassWall(scene, new THREE.Vector3(-4.75, 1.55, 0), new THREE.Vector3(0.08, 3.1, 6.2), glassMaterial, frameMaterial);
-  addGlassWall(scene, new THREE.Vector3(4.75, 1.55, 0), new THREE.Vector3(0.08, 3.1, 6.2), glassMaterial, frameMaterial);
+  addGlassWall(roomGroup, new THREE.Vector3(0, 1.55, -3.05), new THREE.Vector3(9.5, 3.1, 0.08), glassMaterial, frameMaterial);
+  addGlassWall(roomGroup, new THREE.Vector3(-4.75, 1.55, 0), new THREE.Vector3(0.08, 3.1, 6.2), glassMaterial, frameMaterial);
+  addGlassWall(roomGroup, new THREE.Vector3(4.75, 1.55, 0), new THREE.Vector3(0.08, 3.1, 6.2), glassMaterial, frameMaterial);
 
   for (const seat of SEAT_TRANSFORMS) {
-    addSofa(scene, seat, sofaMaterial, sofaAccentMaterial);
+    addSofa(roomGroup, seat, sofaMaterial, sofaAccentMaterial);
   }
 
-  addQuizDisplayWall(scene, tvMaterial, lightMaterial);
+  addQuizDisplayWall(roomGroup, tvMaterial, lightMaterial);
+  return roomGroup;
 }
 
 function addOutdoorScenery(
-  scene: THREE.Scene,
+  target: THREE.Object3D,
   hillMaterial: THREE.Material,
   cityMaterial: THREE.Material
 ) {
   const hillBack = new THREE.Mesh(new THREE.BoxGeometry(11, 1.3, 0.18), hillMaterial);
   hillBack.position.set(0, 0.58, -4.45);
-  scene.add(hillBack);
+  target.add(hillBack);
 
   const hillSide = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.05, 7.2), hillMaterial);
   hillSide.position.set(-6.1, 0.48, 0);
-  scene.add(hillSide);
+  target.add(hillSide);
 
   for (let i = 0; i < 9; i += 1) {
     const height = 0.45 + (i % 4) * 0.18;
     const block = new THREE.Mesh(new THREE.BoxGeometry(0.42, height, 0.32), cityMaterial);
     block.position.set(-3.9 + i * 0.95, height / 2, -4.02);
-    scene.add(block);
+    target.add(block);
   }
 }
 
-function addRug(scene: THREE.Scene, material: THREE.Material) {
+function addRug(target: THREE.Object3D, material: THREE.Material) {
   const rug = new THREE.Mesh(new THREE.BoxGeometry(5.7, 0.035, 1.65), material);
   rug.position.set(0, 0.01, 0.6);
   rug.receiveShadow = true;
-  scene.add(rug);
+  target.add(rug);
 }
 
 function addSofa(
-  scene: THREE.Scene,
+  target: THREE.Object3D,
   seat: { x: number; z: number },
   sofaMaterial: THREE.Material,
   accentMaterial: THREE.Material
@@ -336,36 +344,36 @@ function addSofa(
   cushion.castShadow = true;
   group.add(cushion);
 
-  scene.add(group);
+  target.add(group);
 }
 
 function addQuizDisplayWall(
-  scene: THREE.Scene,
+  target: THREE.Object3D,
   tvMaterial: THREE.Material,
   lightMaterial: THREE.Material
 ) {
   const panel = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.65, 0.14), tvMaterial);
   panel.position.set(0, 1.25, 2.34);
   panel.rotation.y = Math.PI;
-  scene.add(panel);
+  target.add(panel);
 
   const header = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.12, 0.08), lightMaterial);
   header.position.set(0, 1.92, 2.24);
-  scene.add(header);
+  target.add(header);
 
   for (const x of [-1.35, 1.35]) {
     const sideLight = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.32, 0.08), lightMaterial);
     sideLight.position.set(x, 1.25, 2.23);
-    scene.add(sideLight);
+    target.add(sideLight);
   }
 
   const stand = new THREE.Mesh(new THREE.BoxGeometry(3.15, 0.34, 0.5), new THREE.MeshStandardMaterial({ color: "#70583f" }));
   stand.position.set(0, 0.25, 2.58);
-  scene.add(stand);
+  target.add(stand);
 }
 
 function addGlassWall(
-  scene: THREE.Scene,
+  target: THREE.Object3D,
   position: THREE.Vector3,
   size: THREE.Vector3,
   glassMaterial: THREE.Material,
@@ -373,7 +381,7 @@ function addGlassWall(
 ) {
   const glass = new THREE.Mesh(new THREE.BoxGeometry(size.x, size.y, size.z), glassMaterial);
   glass.position.copy(position);
-  scene.add(glass);
+  target.add(glass);
 
   const isSideWall = size.x < size.z;
   const width = isSideWall ? size.z : size.x;
@@ -384,7 +392,7 @@ function addGlassWall(
   for (const y of [0.04, size.y - 0.04]) {
     const frame = new THREE.Mesh(new THREE.BoxGeometry(horizontalSize.x, horizontalSize.y, horizontalSize.z), frameMaterial);
     frame.position.set(position.x, position.y - size.y / 2 + y, position.z);
-    scene.add(frame);
+    target.add(frame);
   }
 
   for (const side of [-1, 1]) {
@@ -394,7 +402,7 @@ function addGlassWall(
       position.y,
       position.z + (isSideWall ? side * frameOffset : 0)
     );
-    scene.add(frame);
+    target.add(frame);
   }
 }
 
@@ -425,7 +433,7 @@ function createSeatMarkers(scene: THREE.Scene) {
       new THREE.CylinderGeometry(0.32, 0.32, 0.025, 28),
       new THREE.MeshStandardMaterial({ color: "#f6d66f", emissive: "#000000", roughness: 0.45 })
     );
-    mesh.position.set(seat.x, 0.035, seat.z + 0.62);
+    mesh.position.set(seat.x, 0.035, seat.z + 0.48);
     scene.add(mesh);
     markers.set(seat.index, { mesh });
   }
@@ -511,7 +519,10 @@ function createAvatar(player: Player): AvatarObjects {
   return { group, body, label };
 }
 
-function disposeGroup(group: THREE.Group) {
+function disposeGroup(group: THREE.Object3D) {
+  const disposedMaterials = new Set<THREE.Material>();
+  const disposedTextures = new Set<THREE.Texture>();
+
   group.traverse((object) => {
     if (!(object instanceof THREE.Mesh || object instanceof THREE.Sprite)) return;
     if ("geometry" in object && object.geometry) {
@@ -519,13 +530,15 @@ function disposeGroup(group: THREE.Group) {
     }
     const materials = Array.isArray(object.material) ? object.material : [object.material];
     for (const material of materials) {
-      if (!material) continue;
+      if (!material || disposedMaterials.has(material)) continue;
       for (const value of Object.values(material)) {
-        if (value instanceof THREE.Texture) {
+        if (value instanceof THREE.Texture && !disposedTextures.has(value)) {
           value.dispose();
+          disposedTextures.add(value);
         }
       }
       material.dispose();
+      disposedMaterials.add(material);
     }
   });
 }
