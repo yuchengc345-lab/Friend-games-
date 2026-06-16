@@ -48,7 +48,9 @@ export default function LivingRoomLobby({
           <h2>房間 {room.code}</h2>
         </div>
         <div className="lobby-top-actions">
-          <span className={allSeated ? "ready-badge ready" : "ready-badge"}>{seatingProgress}</span>
+          <span className={allSeated ? "ready-badge ready" : "ready-badge"} role="status" aria-live="polite">
+            {seatingProgress}
+          </span>
           <button onClick={onCopyLink}>複製連結</button>
         </div>
       </div>
@@ -98,7 +100,11 @@ export default function LivingRoomLobby({
           </div>
         </div>
 
-        {isHost ? <p className={allSeated ? "ready-message ready" : "ready-message"}>{hostReadyText}</p> : null}
+        {isHost ? (
+          <p className={allSeated ? "ready-message ready" : "ready-message"} role="status" aria-live="polite">
+            {hostReadyText}
+          </p>
+        ) : null}
 
         {isHost ? (
           <button className="primary" onClick={onStart} disabled={!allSeated}>

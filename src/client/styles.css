@@ -341,6 +341,7 @@ input {
 
 .ready-message,
 .lobby-camera-hint {
+  margin: 0;
   border: 1px solid #dbe4ef;
   border-radius: 8px;
   padding: 8px 10px;
@@ -934,11 +935,24 @@ input {
     top: 10px;
     left: 10px;
     right: 10px;
+    align-items: flex-start;
+    flex-wrap: wrap;
     padding: 10px;
   }
 
   .lobby-hud-top h2 {
     font-size: 1.05rem;
+  }
+
+  .lobby-top-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .ready-badge {
+    flex: 1;
+    min-width: 0;
+    text-align: center;
   }
 
   .lobby-hud-side {
