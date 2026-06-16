@@ -474,6 +474,276 @@ input {
   background: #ebfbf5;
 }
 
+.question-stage {
+  display: grid;
+  grid-template-columns: minmax(170px, 0.58fr) minmax(320px, 1.7fr) minmax(190px, 0.7fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.self-player-panel,
+.answer-stage-center,
+.opponent-slots {
+  border: 1px solid #d8e0ec;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 14px 40px rgba(24, 33, 47, 0.08);
+}
+
+.self-player-panel {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  min-height: 520px;
+  gap: 12px;
+  padding: 18px;
+  text-align: center;
+}
+
+.self-avatar-wrap {
+  display: grid;
+  place-items: center;
+  width: min(140px, 42vw);
+  aspect-ratio: 1;
+}
+
+.stage-avatar {
+  position: relative;
+  width: 86px;
+  height: 126px;
+}
+
+.stage-avatar::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 54px;
+  height: 54px;
+  border: 3px solid rgba(24, 33, 47, 0.18);
+  border-radius: 50%;
+  background: var(--avatar-color);
+  transform: translateX(-50%);
+}
+
+.stage-avatar::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 52px;
+  width: 70px;
+  height: 72px;
+  border: 3px solid rgba(24, 33, 47, 0.18);
+  border-radius: 28px 28px 18px 18px;
+  background: color-mix(in srgb, var(--avatar-color) 82%, #ffffff);
+  transform: translateX(-50%);
+}
+
+.stage-avatar span {
+  position: absolute;
+  left: 20px;
+  top: 66px;
+  z-index: 1;
+  width: 46px;
+  height: 38px;
+  border-left: 5px solid #18212f;
+  border-right: 5px solid #18212f;
+  border-radius: 12px;
+}
+
+.avatar-correct {
+  animation: avatar-jump 720ms ease-in-out infinite;
+}
+
+.avatar-wrong::before {
+  animation: avatar-head-down 900ms ease-in-out infinite;
+}
+
+.avatar-wrong::after {
+  transform: translateX(-50%) rotate(3deg);
+}
+
+.avatar-missed {
+  opacity: 0.62;
+  filter: grayscale(0.42);
+}
+
+.stage-player-name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 1.15rem;
+  font-weight: 900;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stage-score {
+  border-radius: 999px;
+  padding: 8px 12px;
+  background: #18212f;
+  color: #ffffff;
+  font-weight: 900;
+}
+
+.stage-player-status {
+  min-height: 38px;
+  border: 1px solid #d8e0ec;
+  border-radius: 8px;
+  padding: 8px 10px;
+  color: #344258;
+  font-weight: 800;
+}
+
+.answer-stage-center {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+}
+
+.stage-question-band {
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  text-align: center;
+}
+
+.stage-question-band .question-meta {
+  margin-bottom: 10px;
+}
+
+.stage-question-band h2 {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.stage-options {
+  display: grid;
+  gap: 10px;
+}
+
+.stage-option {
+  min-height: 72px;
+  border-width: 2px;
+  background: #f8fafd;
+}
+
+.stage-option span {
+  background: #18212f;
+  color: #ffffff;
+}
+
+.stage-option.selected-option {
+  border-color: #3568d4;
+  background: #edf4ff;
+}
+
+.stage-option.option-correct {
+  border-color: #14825e;
+  background: #dff8ed;
+  color: #0f5f45;
+}
+
+.stage-option.option-correct span {
+  background: #14825e;
+}
+
+.stage-option.option-wrong {
+  border-color: #c2412d;
+  background: #ffe3dc;
+  color: #8c2619;
+}
+
+.stage-option.option-wrong span {
+  background: #c2412d;
+}
+
+.result-stage .stage-option {
+  cursor: default;
+}
+
+.opponent-slots {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-height: 520px;
+  padding: 16px;
+}
+
+.opponent-slot {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  align-items: center;
+  gap: 10px;
+  min-height: 82px;
+  border: 1px solid #e3e9f2;
+  border-radius: 8px;
+  padding: 10px;
+  background: #f8fafd;
+}
+
+.opponent-slot.empty {
+  color: #68778e;
+  background: #ffffff;
+}
+
+.opponent-slot strong,
+.opponent-slot small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.opponent-slot small {
+  margin-top: 4px;
+  color: #68778e;
+}
+
+.opponent-dot {
+  width: 30px;
+  height: 30px;
+  border: 2px solid rgba(24, 33, 47, 0.16);
+  border-radius: 50%;
+  background: var(--avatar-color);
+}
+
+.stage-result-wrap {
+  display: grid;
+  gap: 12px;
+}
+
+.stage-next-hint {
+  margin: 0;
+  text-align: center;
+  font-weight: 800;
+}
+
+@keyframes avatar-jump {
+  0%,
+  100% {
+    transform: translateY(0) scaleY(1);
+  }
+
+  42% {
+    transform: translateY(-24px) scaleY(1.04);
+  }
+
+  70% {
+    transform: translateY(4px) scaleY(0.96);
+  }
+}
+
+@keyframes avatar-head-down {
+  0%,
+  100% {
+    transform: translateX(-50%) translateY(0) rotate(0deg);
+  }
+
+  50% {
+    transform: translateX(-50%) translateY(16px) rotate(13deg);
+  }
+}
+
 .gain {
   color: #147a59;
   font-weight: 900;
@@ -509,6 +779,7 @@ input {
   .topbar,
   .lobby-grid,
   .game-layout,
+  .question-stage,
   .options-grid,
   .join-row,
   .link-row {
@@ -524,9 +795,84 @@ input {
     grid-row: auto;
   }
 
+  .question-stage {
+    gap: 10px;
+  }
+
   .panel,
   .question-band {
     padding: 16px;
+  }
+
+  .self-player-panel,
+  .opponent-slots {
+    min-height: auto;
+  }
+
+  .self-player-panel {
+    grid-template-columns: auto 1fr auto;
+    justify-items: start;
+    align-items: center;
+    padding: 12px;
+    text-align: left;
+  }
+
+  .self-player-panel .eyebrow {
+    grid-column: 1 / -1;
+  }
+
+  .self-avatar-wrap {
+    width: 70px;
+  }
+
+  .stage-avatar {
+    width: 54px;
+    height: 76px;
+  }
+
+  .stage-avatar::before {
+    width: 34px;
+    height: 34px;
+  }
+
+  .stage-avatar::after {
+    top: 34px;
+    width: 44px;
+    height: 42px;
+    border-radius: 18px 18px 12px 12px;
+  }
+
+  .stage-avatar span {
+    left: 13px;
+    top: 42px;
+    width: 28px;
+    height: 22px;
+    border-left-width: 4px;
+    border-right-width: 4px;
+  }
+
+  .stage-player-status {
+    grid-column: 2 / -1;
+  }
+
+  .answer-stage-center {
+    padding: 14px;
+  }
+
+  .opponent-slots {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding: 12px;
+  }
+
+  .opponent-slots .eyebrow {
+    grid-column: 1 / -1;
+  }
+
+  .opponent-slot {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    min-height: 96px;
+    text-align: center;
   }
 
   .living-room-lobby {

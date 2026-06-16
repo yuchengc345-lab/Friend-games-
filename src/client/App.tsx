@@ -9,17 +9,15 @@ import type {
   ResultsPayload
 } from "../shared/types";
 import LivingRoomLobby from "./lobby/LivingRoomLobby";
+import QuestionStage from "./QuestionStage";
 
 const socket = io();
 const questionCounts: QuestionCount[] = [5, 8, 10];
+const FINAL_RESULT_HOLD_MS = 2600;
 
 function initialRoomCode() {
   const params = new URLSearchParams(window.location.search);
   return params.get("room")?.toUpperCase() ?? "";
-}
-
-function formatSeconds(ms: number) {
-  return Math.max(0, Math.ceil(ms / 1000));
 }
 
 export default function App() {
@@ -28,8 +26,10 @@ export default function App() {
   const [playerId, setPlayerId] = useState<string | null>(null);
   const [room, setRoom] = useState<PublicRoom | null>(null);
   const [activeQuestion, setActiveQuestion] = useState<ActiveQuestionPayload | null>(null);
+  const [lastQuestion, setLastQuestion] = useState<ActiveQuestionPayload | null>(null);
   const [results, setResults] = useState<ResultsPayload | null>(null);
   const [finished, setFinished] = useState<FinishedPayload | null>(null);
+  const [pendingFinished, setPendingFinished] = useState<FinishedPayload | null>(null);
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [now, setNow] = useState(Date.now());
@@ -46,8 +46,10 @@ export default function App() {
       setPlayerId(nextPlayerId);
       setRoom(nextRoom);
       setActiveQuestion(null);
+      setLastQuestion(null);
       setResults(null);
       setFinished(null);
+      setPendingFinished(null);
       setError("");
       const url = new URL(window.location.href);
       url.searchParams.set("room", nextRoom.code);
@@ -58,8 +60,10 @@ export default function App() {
       setPlayerId(nextPlayerId);
       setRoom(nextRoom);
       setActiveQuestion(null);
+      setLastQuestion(null);
       setResults(null);
       setFinished(null);
+      setPendingFinished(null);
       setError("");
     });
 
@@ -74,8 +78,10 @@ export default function App() {
     socket.on("game:returnedToLobby", (nextRoom: PublicRoom) => {
       setRoom(nextRoom);
       setActiveQuestion(null);
+      setLastQuestion(null);
       setResults(null);
       setFinished(null);
+      setPendingFinished(null);
       setSelectedOption(null);
       setNearbySeatIndex(null);
       setError("");
@@ -84,10 +90,12 @@ export default function App() {
     socket.on("game:question", (question: ActiveQuestionPayload) => {
       setServerOffsetMs(question.serverNow - Date.now());
       setActiveQuestion(question);
+      setLastQuestion(question);
       setRoom(question.room);
       setSelectedOption(null);
       setResults(null);
       setFinished(null);
+      setPendingFinished(null);
       setError("");
     });
 
@@ -98,9 +106,9 @@ export default function App() {
     });
 
     socket.on("game:finished", (payload: FinishedPayload) => {
-      setFinished(payload);
       setRoom(payload.room);
       setActiveQuestion(null);
+      setPendingFinished(payload);
     });
 
     socket.on("error:message", (message: string) => {
@@ -111,6 +119,25 @@ export default function App() {
       socket.removeAllListeners();
     };
   }, []);
+
+  useEffect(() => {
+    if (!pendingFinished) return undefined;
+    if (!results || !lastQuestion) {
+      setFinished(pendingFinished);
+      setLastQuestion(null);
+      setPendingFinished(null);
+      return undefined;
+    }
+
+    const timer = window.setTimeout(() => {
+      setFinished(pendingFinished);
+      setLastQuestion(null);
+      setResults(null);
+      setPendingFinished(null);
+    }, FINAL_RESULT_HOLD_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [lastQuestion, pendingFinished, results]);
 
   const isHost = Boolean(room && playerId && room.hostId === playerId);
   const shareLink = room ? `${window.location.origin}${window.location.pathname}?room=${room.code}` : "";
@@ -123,11 +150,11 @@ export default function App() {
   const screen = useMemo(() => {
     if (room?.lobbyMode === "living-room") return "living-room";
     if (finished) return "finished";
-    if (results) return "results";
+    if (results && lastQuestion) return "results";
     if (activeQuestion) return "question";
     if (room) return "lobby";
     return "home";
-  }, [activeQuestion, finished, results, room]);
+  }, [activeQuestion, finished, lastQuestion, results, room]);
 
   function createRoom() {
     socket.emit("room:create", { nickname });
@@ -181,8 +208,10 @@ export default function App() {
   function resetLocal() {
     setRoom(null);
     setActiveQuestion(null);
+    setLastQuestion(null);
     setResults(null);
     setFinished(null);
+    setPendingFinished(null);
     setSelectedOption(null);
     setError("");
     window.history.replaceState({}, "", window.location.pathname);
@@ -294,62 +323,28 @@ export default function App() {
       ) : null}
 
       {screen === "question" && room && activeQuestion ? (
-        <section className="game-layout">
-          <div className="question-band">
-            <div className="question-meta">
-              <span>
-                第 {room.currentQuestionIndex + 1} / {room.totalQuestions} 題
-              </span>
-              <strong>{formatSeconds(remainingMs)} 秒</strong>
-            </div>
-            <div className="timer-track">
-              <span style={{ width: `${Math.max(0, Math.min(100, (remainingMs / activeQuestion.durationMs) * 100))}%` }} />
-            </div>
-            <div className="question-category">題目類型：{activeQuestion.question.category}</div>
-            <h2>{activeQuestion.question.prompt}</h2>
-          </div>
-
-          <div className="options-grid">
-            {activeQuestion.question.options.map((option, index) => (
-              <button
-                key={option}
-                className={selectedOption === index ? "option selected-option" : "option"}
-                onClick={() => submitAnswer(index)}
-                disabled={selectedOption !== null || remainingMs <= 0}
-              >
-                <span>{String.fromCharCode(65 + index)}</span>
-                {option}
-              </button>
-            ))}
-          </div>
-
-          <Scoreboard room={room} />
-        </section>
+        <QuestionStage
+          room={room}
+          playerId={playerId}
+          question={activeQuestion}
+          remainingMs={remainingMs}
+          selectedOption={selectedOption}
+          onSubmitAnswer={submitAnswer}
+        />
       ) : null}
 
-      {screen === "results" && room && results ? (
-        <section className="panel results-panel">
-          <p className="eyebrow">本題結果</p>
-          <h2>正確答案：{String.fromCharCode(65 + results.correctIndex)}</h2>
-          <div className="result-list">
-            {results.results.map((result) => (
-              <div className="result-row" key={result.playerId}>
-                <div>
-                  <strong>{result.nickname}</strong>
-                  <small>
-                    {result.optionIndex === null
-                      ? "未作答"
-                      : `選 ${String.fromCharCode(65 + result.optionIndex)} · ${
-                          result.answeredInMs === null ? "" : `${(result.answeredInMs / 1000).toFixed(1)} 秒`
-                        }`}
-                  </small>
-                </div>
-                <span className={result.isCorrect ? "gain" : "miss"}>+{result.scoreEarned}</span>
-              </div>
-            ))}
-          </div>
-          <Ranking rankings={results.rankings} />
-          <p className="muted">下一題會自動開始</p>
+      {screen === "results" && room && results && lastQuestion ? (
+        <section className="stage-result-wrap">
+          <QuestionStage
+            room={room}
+            playerId={playerId}
+            question={lastQuestion}
+            remainingMs={0}
+            selectedOption={selectedOption}
+            results={results}
+            onSubmitAnswer={submitAnswer}
+          />
+          <p className="muted stage-next-hint">{results.isFinalQuestion ? "即將公布最終排名" : "下一題會自動開始"}</p>
         </section>
       ) : null}
 
@@ -369,20 +364,6 @@ export default function App() {
         </section>
       ) : null}
     </main>
-  );
-}
-
-function Scoreboard({ room }: { room: PublicRoom }) {
-  return (
-    <aside className="scoreboard">
-      <p className="eyebrow">目前分數</p>
-      {room.rankings.map((entry, index) => (
-        <div className="score-row" key={entry.playerId}>
-          <span>{index + 1}. {entry.nickname}</span>
-          <strong>{entry.score}</strong>
-        </div>
-      ))}
-    </aside>
   );
 }
 
