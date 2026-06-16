@@ -18,6 +18,44 @@ describe("QUESTION_BANK", () => {
     expect(Object.values(categoryCounts).every((count) => count >= 100)).toBe(true);
   });
 
+  it("keeps every generated question structurally valid", () => {
+    for (const question of QUESTION_BANK) {
+      expect(question.prompt.trim().length).toBeGreaterThanOrEqual(18);
+      expect(question.options).toHaveLength(4);
+      expect(new Set(question.options).size).toBe(4);
+      expect(question.options.every((option) => option.trim().length >= 2)).toBe(true);
+      expect(question.correctIndex).toBeGreaterThanOrEqual(0);
+      expect(question.correctIndex).toBeLessThan(4);
+    }
+  });
+
+  it("uses high-school-level concepts and avoids obvious joke distractors", () => {
+    const prompts = QUESTION_BANK.map((question) => question.prompt).join(" ");
+    const options = QUESTION_BANK.flatMap((question) => question.options).join(" ");
+    const highSchoolKeywords = [
+      "因果",
+      "氣候",
+      "緯度",
+      "壓力",
+      "能量",
+      "變因",
+      "遺傳",
+      "演化",
+      "修辭",
+      "制度",
+      "構圖",
+      "媒體",
+      "酸鹼",
+      "生態",
+      "工業化",
+      "比例尺"
+    ];
+    const jokePatterns = ["變成金屬", "手機沒電", "玻璃杯", "紙張味道", "外太空天氣", "完全沒有水"];
+
+    expect(highSchoolKeywords.filter((keyword) => prompts.includes(keyword) || options.includes(keyword)).length).toBeGreaterThanOrEqual(12);
+    expect(jokePatterns.some((pattern) => options.includes(pattern))).toBe(false);
+  });
+
   it("exposes the question category to players", () => {
     const publicQuestion = toPublicQuestion(QUESTION_BANK[0]);
 
