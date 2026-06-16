@@ -21,6 +21,7 @@ const MOVE_SPEED = 2.25;
 const CAMERA_DISTANCE = 5.2;
 const CAMERA_HEIGHT = 3.2;
 const POSE_SEND_INTERVAL_MS = 90;
+const JOYSTICK_RADIUS = 58;
 
 export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatChange }: LivingRoomSceneProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -67,6 +68,7 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
 
     const avatars = new Map<string, AvatarObjects>();
     const keys = new Set<string>();
+    const joystickElement = mount.querySelector<HTMLDivElement>(".joystick-hint");
     const drag = { active: false, lastX: 0, cameraYaw: 0 };
     const joystick = { active: false, id: -1, centerX: 0, centerY: 0, input: { forward: 0, right: 0 } };
     let lastTime = performance.now();
@@ -84,13 +86,16 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
 
     function pointerDown(event: PointerEvent) {
       const rect = renderer.domElement.getBoundingClientRect();
-      const isJoystickZone = event.clientX - rect.left < 160 && event.clientY - rect.top > rect.height - 180;
+      const localX = event.clientX - rect.left;
+      const localY = event.clientY - rect.top;
+      const isJoystickZone = localX < rect.width * 0.48 && localY > rect.height * 0.36;
       if (isJoystickZone) {
         joystick.active = true;
         joystick.id = event.pointerId;
         joystick.centerX = event.clientX;
         joystick.centerY = event.clientY;
         joystick.input = { forward: 0, right: 0 };
+        updateJoystickVisual(joystickElement, true, localX, localY, 0, 0);
       } else {
         drag.active = true;
         drag.lastX = event.clientX;
@@ -100,7 +105,15 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
 
     function pointerMove(event: PointerEvent) {
       if (joystick.active && joystick.id === event.pointerId) {
-        joystick.input = joystickInput(joystick.centerX, joystick.centerY, event.clientX, event.clientY, 56);
+        joystick.input = joystickInput(joystick.centerX, joystick.centerY, event.clientX, event.clientY, JOYSTICK_RADIUS);
+        updateJoystickVisual(
+          joystickElement,
+          true,
+          joystick.centerX - renderer.domElement.getBoundingClientRect().left,
+          joystick.centerY - renderer.domElement.getBoundingClientRect().top,
+          joystick.input.right * JOYSTICK_RADIUS,
+          -joystick.input.forward * JOYSTICK_RADIUS
+        );
         return;
       }
       if (drag.active) {
@@ -115,6 +128,7 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
         joystick.active = false;
         joystick.id = -1;
         joystick.input = { forward: 0, right: 0 };
+        updateJoystickVisual(joystickElement, false, 0, 0, 0, 0);
       }
       drag.active = false;
     }
@@ -149,11 +163,13 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
         });
         if (Math.abs(input.forward) > 0.01 || Math.abs(input.right) > 0.01) {
           const forward = new THREE.Vector3(Math.sin(drag.cameraYaw), 0, Math.cos(drag.cameraYaw));
-          const right = new THREE.Vector3(Math.cos(drag.cameraYaw), 0, -Math.sin(drag.cameraYaw));
+          const right = new THREE.Vector3(-Math.cos(drag.cameraYaw), 0, Math.sin(drag.cameraYaw));
+          const moveX = forward.x * input.forward + right.x * input.right;
+          const moveZ = forward.z * input.forward + right.z * input.right;
           const nextPose = clampPose({
-            x: me.pose.x + (forward.x * input.forward + right.x * input.right) * MOVE_SPEED * dt,
-            z: me.pose.z + (forward.z * input.forward + right.z * input.right) * MOVE_SPEED * dt,
-            rotation: wrapAngle(Math.atan2(forward.x * input.forward + right.x * input.right, forward.z * input.forward + right.z * input.right))
+            x: me.pose.x + moveX * MOVE_SPEED * dt,
+            z: me.pose.z + moveZ * MOVE_SPEED * dt,
+            rotation: wrapAngle(Math.atan2(moveX, moveZ))
           });
           me.pose = nextPose;
           if (time - lastPoseSent > POSE_SEND_INTERVAL_MS) {
@@ -208,7 +224,16 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
 
 function buildRoom(scene: THREE.Scene) {
   const floorMaterial = new THREE.MeshStandardMaterial({ color: "#d8c9b1", roughness: 0.8 });
-  const wallMaterial = new THREE.MeshStandardMaterial({ color: "#f5f1ea", roughness: 0.9 });
+  const glassMaterial = new THREE.MeshPhysicalMaterial({
+    color: "#dcecff",
+    metalness: 0,
+    opacity: 0.24,
+    roughness: 0.05,
+    side: THREE.DoubleSide,
+    transparent: true,
+    transmission: 0.72
+  });
+  const frameMaterial = new THREE.MeshStandardMaterial({ color: "#a7b7ca", roughness: 0.45 });
   const sofaMaterial = new THREE.MeshStandardMaterial({ color: "#4464a8", roughness: 0.7 });
   const tvMaterial = new THREE.MeshStandardMaterial({ color: "#101722", roughness: 0.45 });
 
@@ -217,17 +242,9 @@ function buildRoom(scene: THREE.Scene) {
   floor.receiveShadow = true;
   scene.add(floor);
 
-  const backWall = new THREE.Mesh(new THREE.BoxGeometry(9.5, 3.2, 0.12), wallMaterial);
-  backWall.position.set(0, 1.55, -3.05);
-  scene.add(backWall);
-
-  const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.12, 3.2, 6.2), wallMaterial);
-  leftWall.position.set(-4.75, 1.55, 0);
-  scene.add(leftWall);
-
-  const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.12, 3.2, 6.2), wallMaterial);
-  rightWall.position.set(4.75, 1.55, 0);
-  scene.add(rightWall);
+  addGlassWall(scene, new THREE.Vector3(0, 1.55, -3.05), new THREE.Vector3(9.5, 3.1, 0.08), glassMaterial, frameMaterial);
+  addGlassWall(scene, new THREE.Vector3(-4.75, 1.55, 0), new THREE.Vector3(0.08, 3.1, 6.2), glassMaterial, frameMaterial);
+  addGlassWall(scene, new THREE.Vector3(4.75, 1.55, 0), new THREE.Vector3(0.08, 3.1, 6.2), glassMaterial, frameMaterial);
 
   for (const seat of SEAT_TRANSFORMS) {
     const base = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.35, 0.85), sofaMaterial);
@@ -249,6 +266,56 @@ function buildRoom(scene: THREE.Scene) {
   const stand = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.35, 0.45), new THREE.MeshStandardMaterial({ color: "#7a5b42" }));
   stand.position.set(0, 0.25, 2.55);
   scene.add(stand);
+}
+
+function addGlassWall(
+  scene: THREE.Scene,
+  position: THREE.Vector3,
+  size: THREE.Vector3,
+  glassMaterial: THREE.Material,
+  frameMaterial: THREE.Material
+) {
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(size.x, size.y, size.z), glassMaterial);
+  glass.position.copy(position);
+  scene.add(glass);
+
+  const isSideWall = size.x < size.z;
+  const width = isSideWall ? size.z : size.x;
+  const horizontalSize = isSideWall ? new THREE.Vector3(0.1, 0.06, width) : new THREE.Vector3(width, 0.06, 0.1);
+  const verticalSize = isSideWall ? new THREE.Vector3(0.1, size.y, 0.06) : new THREE.Vector3(0.06, size.y, 0.1);
+  const frameOffset = width / 2;
+
+  for (const y of [0.04, size.y - 0.04]) {
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(horizontalSize.x, horizontalSize.y, horizontalSize.z), frameMaterial);
+    frame.position.set(position.x, position.y - size.y / 2 + y, position.z);
+    scene.add(frame);
+  }
+
+  for (const side of [-1, 1]) {
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(verticalSize.x, verticalSize.y, verticalSize.z), frameMaterial);
+    frame.position.set(
+      position.x + (isSideWall ? 0 : side * frameOffset),
+      position.y,
+      position.z + (isSideWall ? side * frameOffset : 0)
+    );
+    scene.add(frame);
+  }
+}
+
+function updateJoystickVisual(
+  element: HTMLDivElement | null,
+  active: boolean,
+  x: number,
+  y: number,
+  stickX: number,
+  stickY: number
+) {
+  if (!element) return;
+  element.classList.toggle("active", active);
+  element.style.setProperty("--joystick-x", `${Math.round(x)}px`);
+  element.style.setProperty("--joystick-y", `${Math.round(y)}px`);
+  element.style.setProperty("--stick-x", `${Math.round(stickX)}px`);
+  element.style.setProperty("--stick-y", `${Math.round(stickY)}px`);
 }
 
 function syncAvatars(scene: THREE.Scene, avatars: Map<string, AvatarObjects>, players: Player[]) {

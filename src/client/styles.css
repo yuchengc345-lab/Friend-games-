@@ -310,6 +310,12 @@ input {
   padding: 12px;
 }
 
+.lobby-hud-bottom button {
+  min-width: 132px;
+  min-height: 52px;
+  font-weight: 900;
+}
+
 .lobby-state {
   display: grid;
   gap: 2px;
@@ -323,8 +329,8 @@ input {
 
 .joystick-hint {
   position: absolute;
-  left: 22px;
-  bottom: 96px;
+  left: 80px;
+  top: calc(100% - 150px);
   z-index: 1;
   display: grid;
   place-items: center;
@@ -333,7 +339,17 @@ input {
   border: 1px solid rgba(255, 255, 255, 0.58);
   border-radius: 50%;
   background: rgba(24, 33, 47, 0.16);
+  opacity: 0.72;
   pointer-events: none;
+  transform: translate(-50%, -50%);
+  transition: opacity 120ms ease, background 120ms ease;
+}
+
+.joystick-hint.active {
+  left: var(--joystick-x);
+  top: var(--joystick-y);
+  background: rgba(24, 33, 47, 0.24);
+  opacity: 1;
 }
 
 .joystick-hint span {
@@ -342,6 +358,8 @@ input {
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.7);
   box-shadow: 0 8px 18px rgba(24, 33, 47, 0.2);
+  transform: translate(var(--stick-x, 0), var(--stick-y, 0));
+  transition: transform 80ms linear;
 }
 
 .visually-hidden {
@@ -500,7 +518,9 @@ input {
   }
 
   .living-room-lobby {
-    min-height: calc(100vh - 126px);
+    min-height: calc(100svh - 112px);
+    border-radius: 0;
+    margin-inline: -10px;
   }
 
   .lobby-hud-top {
@@ -517,9 +537,9 @@ input {
   .lobby-hud-side {
     top: auto;
     right: 10px;
-    bottom: 84px;
+    bottom: 96px;
     width: min(300px, calc(100% - 20px));
-    max-height: 42%;
+    max-height: 36%;
     padding: 10px;
   }
 
@@ -528,11 +548,17 @@ input {
     right: 10px;
     bottom: 10px;
     justify-content: space-between;
+    padding: 10px;
+  }
+
+  .lobby-hud-bottom button {
+    min-width: 138px;
+    min-height: 58px;
   }
 
   .joystick-hint {
-    left: 16px;
-    bottom: 92px;
+    left: 78px;
+    top: calc(100% - 168px);
     width: 96px;
     height: 96px;
   }
