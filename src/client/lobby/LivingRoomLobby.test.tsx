@@ -194,7 +194,8 @@ describe("LivingRoomLobby", () => {
       "top: auto;",
       "right: 10px;",
       "bottom: 104px;",
-      "width: min(292px, calc(100% - 112px));",
+      // Keep the side HUD to the right of the fixed lower-left joystick on narrow phones.
+      "width: min(292px, calc(100% - 146px));",
       "max-height: 34%;",
       "padding: 10px;"
     ]);
