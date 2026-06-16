@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { PublicRoom } from "../../shared/types";
@@ -127,6 +127,7 @@ describe("LivingRoomLobby", () => {
   });
 
   it("shows the sit action when the current player is near an empty sofa", () => {
+    const onSit = vi.fn();
     const standingRoom: PublicRoom = {
       ...baseRoom,
       seats: baseRoom.seats.map((seat) => (seat.index === 0 ? { ...seat, occupantId: null } : seat)),
@@ -135,9 +136,15 @@ describe("LivingRoomLobby", () => {
       )
     };
 
-    renderLobby(standingRoom, { nearbySeatIndex: 2 });
+    renderLobby(standingRoom, { nearbySeatIndex: 2, onSit });
 
-    expect(screen.getByText("沙發 3")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "坐下" })).toBeEnabled();
+    const bottomHud = document.querySelector(".lobby-hud-bottom");
+    expect(bottomHud).not.toBeNull();
+    expect(within(bottomHud as HTMLElement).getByText("沙發 3")).toBeInTheDocument();
+
+    const button = screen.getByRole("button", { name: "坐下" });
+    expect(button).toBeEnabled();
+    fireEvent.click(button);
+    expect(onSit).toHaveBeenCalledWith(2);
   });
 });
