@@ -346,8 +346,6 @@ input {
 }
 
 .joystick-hint.active {
-  left: var(--joystick-x);
-  top: var(--joystick-y);
   background: rgba(24, 33, 47, 0.24);
   opacity: 1;
 }

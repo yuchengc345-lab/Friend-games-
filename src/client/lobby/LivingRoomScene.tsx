@@ -22,6 +22,7 @@ const CAMERA_DISTANCE = 5.2;
 const CAMERA_HEIGHT = 3.2;
 const POSE_SEND_INTERVAL_MS = 90;
 const JOYSTICK_RADIUS = 58;
+const JOYSTICK_TOUCH_RADIUS = 78;
 
 export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatChange }: LivingRoomSceneProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
@@ -88,14 +89,15 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
       const rect = renderer.domElement.getBoundingClientRect();
       const localX = event.clientX - rect.left;
       const localY = event.clientY - rect.top;
-      const isJoystickZone = localX < rect.width * 0.48 && localY > rect.height * 0.36;
+      const joystickCenter = getFixedJoystickCenter(rect);
+      const isJoystickZone = Math.hypot(localX - joystickCenter.x, localY - joystickCenter.y) <= JOYSTICK_TOUCH_RADIUS;
       if (isJoystickZone) {
         joystick.active = true;
         joystick.id = event.pointerId;
-        joystick.centerX = event.clientX;
-        joystick.centerY = event.clientY;
-        joystick.input = { forward: 0, right: 0 };
-        updateJoystickVisual(joystickElement, true, localX, localY, 0, 0);
+        joystick.centerX = rect.left + joystickCenter.x;
+        joystick.centerY = rect.top + joystickCenter.y;
+        joystick.input = joystickInput(joystick.centerX, joystick.centerY, event.clientX, event.clientY, JOYSTICK_RADIUS);
+        updateJoystickVisual(joystickElement, true, joystick.input.right * JOYSTICK_RADIUS, -joystick.input.forward * JOYSTICK_RADIUS);
       } else {
         drag.active = true;
         drag.lastX = event.clientX;
@@ -109,8 +111,6 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
         updateJoystickVisual(
           joystickElement,
           true,
-          joystick.centerX - renderer.domElement.getBoundingClientRect().left,
-          joystick.centerY - renderer.domElement.getBoundingClientRect().top,
           joystick.input.right * JOYSTICK_RADIUS,
           -joystick.input.forward * JOYSTICK_RADIUS
         );
@@ -128,7 +128,7 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
         joystick.active = false;
         joystick.id = -1;
         joystick.input = { forward: 0, right: 0 };
-        updateJoystickVisual(joystickElement, false, 0, 0, 0, 0);
+        updateJoystickVisual(joystickElement, false, 0, 0);
       }
       drag.active = false;
     }
@@ -305,17 +305,21 @@ function addGlassWall(
 function updateJoystickVisual(
   element: HTMLDivElement | null,
   active: boolean,
-  x: number,
-  y: number,
   stickX: number,
   stickY: number
 ) {
   if (!element) return;
   element.classList.toggle("active", active);
-  element.style.setProperty("--joystick-x", `${Math.round(x)}px`);
-  element.style.setProperty("--joystick-y", `${Math.round(y)}px`);
   element.style.setProperty("--stick-x", `${Math.round(stickX)}px`);
   element.style.setProperty("--stick-y", `${Math.round(stickY)}px`);
+}
+
+function getFixedJoystickCenter(rect: DOMRect) {
+  const isMobile = rect.width <= 760;
+  return {
+    x: isMobile ? 78 : 80,
+    y: rect.height - (isMobile ? 168 : 150)
+  };
 }
 
 function syncAvatars(scene: THREE.Scene, avatars: Map<string, AvatarObjects>, players: Player[]) {
