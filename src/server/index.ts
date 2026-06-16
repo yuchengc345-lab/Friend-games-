@@ -28,9 +28,20 @@ const io = new Server(httpServer, {
 });
 const gameStore = new GameStore();
 const PORT = Number(process.env.PORT ?? 3001);
+const HOST = process.env.HOST ?? "0.0.0.0";
 const roundTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const nextQuestionTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const RESULT_DELAY_MS = 3000;
+
+app.set("trust proxy", 1);
+
+app.get("/health", (_request, response) => {
+  response.status(200).json({
+    ok: true,
+    service: "realtime-quiz-battle-web",
+    uptime: process.uptime()
+  });
+});
 
 function emitError(socketId: string, message: string) {
   io.to(socketId).emit("error:message", message);
@@ -267,6 +278,6 @@ if (process.env.NODE_ENV === "production") {
   });
 }
 
-httpServer.listen(PORT, () => {
-  console.log(`Quiz battle server listening on http://127.0.0.1:${PORT}`);
+httpServer.listen(PORT, HOST, () => {
+  console.log(`Quiz battle server listening on ${HOST}:${PORT}`);
 });
