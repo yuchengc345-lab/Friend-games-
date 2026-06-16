@@ -250,6 +250,30 @@ input {
   letter-spacing: 0;
 }
 
+.lobby-top-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ready-badge {
+  border: 1px solid #d6dfec;
+  border-radius: 999px;
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.82);
+  color: #4c5d74;
+  font-size: 0.86rem;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.ready-badge.ready,
+.ready-message.ready {
+  border-color: #22a574;
+  background: #e8fbf3;
+  color: #147552;
+}
+
 .lobby-hud-side {
   top: 94px;
   right: 16px;
@@ -266,9 +290,23 @@ input {
 }
 
 .player-list.compact .player-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   min-height: 42px;
   padding: 8px 10px;
   background: rgba(248, 250, 253, 0.84);
+}
+
+.player-list.compact .player-row small {
+  grid-column: 2;
+}
+
+.player-color-dot {
+  width: 12px;
+  height: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  box-shadow: 0 2px 5px rgba(24, 33, 47, 0.18);
 }
 
 .seat-status {
@@ -299,6 +337,17 @@ input {
 .seat-pill.occupied {
   border-color: #21a67a;
   background: #ebfbf5;
+}
+
+.ready-message,
+.lobby-camera-hint {
+  border: 1px solid #dbe4ef;
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: rgba(248, 250, 253, 0.9);
+  color: #526178;
+  font-size: 0.86rem;
+  font-weight: 800;
 }
 
 .lobby-hud-bottom {

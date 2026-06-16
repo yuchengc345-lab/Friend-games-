@@ -90,12 +90,15 @@ describe("LivingRoomLobby", () => {
 
     expect(screen.getByText("1 / 2 已就座")).toBeInTheDocument();
     expect(screen.getByText("拖曳右側轉鏡頭")).toBeInTheDocument();
-    expect(screen.getByText("自己")).toBeInTheDocument();
-    expect(screen.getByText(/房主 · 已就座/)).toBeInTheDocument();
-    expect(screen.getByText("朋友一")).toBeInTheDocument();
-    expect(screen.getByText("移動中")).toBeInTheDocument();
-    expect(screen.getByText("朋友二")).toBeInTheDocument();
-    expect(screen.getByText("離線")).toBeInTheDocument();
+
+    const playerList = document.querySelector(".player-list.compact");
+    expect(playerList).not.toBeNull();
+    expect(within(playerList as HTMLElement).getByText("自己")).toBeInTheDocument();
+    expect(within(playerList as HTMLElement).getByText(/房主 · 已就座/)).toBeInTheDocument();
+    expect(within(playerList as HTMLElement).getByText("朋友一")).toBeInTheDocument();
+    expect(within(playerList as HTMLElement).getByText("移動中")).toBeInTheDocument();
+    expect(within(playerList as HTMLElement).getByText("朋友二")).toBeInTheDocument();
+    expect(within(playerList as HTMLElement).getByText("離線")).toBeInTheDocument();
   });
 
   it("keeps the host start button disabled until all connected players are seated", () => {

@@ -34,6 +34,9 @@ export default function LivingRoomLobby({
   const connectedPlayers = room.players.filter((player) => player.connected);
   const allSeated = connectedPlayers.length >= 2 && connectedPlayers.every((player) => player.seated);
   const unseatedPlayers = connectedPlayers.filter((player) => !player.seated);
+  const seatedCount = connectedPlayers.filter((player) => player.seated).length;
+  const seatingProgress = `${seatedCount} / ${connectedPlayers.length} 已就座`;
+  const hostReadyText = allSeated ? "全員就座，可以開始" : "等待所有人坐下";
 
   return (
     <section className="living-room-lobby">
@@ -41,10 +44,13 @@ export default function LivingRoomLobby({
 
       <div className="lobby-hud lobby-hud-top">
         <div>
-          <p className="eyebrow">3D 客廳大廳</p>
+          <p className="eyebrow">玻璃景觀競賽休息室</p>
           <h2>房間 {room.code}</h2>
         </div>
-        <button onClick={onCopyLink}>複製連結</button>
+        <div className="lobby-top-actions">
+          <span className={allSeated ? "ready-badge ready" : "ready-badge"}>{seatingProgress}</span>
+          <button onClick={onCopyLink}>複製連結</button>
+        </div>
       </div>
 
       <div className="lobby-hud lobby-hud-side">
@@ -52,10 +58,11 @@ export default function LivingRoomLobby({
         <div className="player-list compact">
           {room.players.map((player) => (
             <div className="player-row" key={player.id}>
+              <span className="player-color-dot" style={{ background: player.avatarColor }} aria-hidden="true" />
               <span>{player.nickname}</span>
               <small>
                 {player.isHost ? "房主 · " : ""}
-                {player.connected ? (player.seated ? `坐在 ${Number(player.seatIndex) + 1} 號沙發` : "還沒坐下") : "離線"}
+                {player.connected ? (player.seated ? "已就座" : "移動中") : "離線"}
               </small>
             </div>
           ))}
@@ -73,6 +80,8 @@ export default function LivingRoomLobby({
           })}
         </div>
 
+        <div className="lobby-camera-hint">拖曳右側轉鏡頭</div>
+
         <div className="field">
           <label>題數</label>
           <div className="segmented">
@@ -88,6 +97,8 @@ export default function LivingRoomLobby({
             ))}
           </div>
         </div>
+
+        {isHost ? <p className={allSeated ? "ready-message ready" : "ready-message"}>{hostReadyText}</p> : null}
 
         {isHost ? (
           <button className="primary" onClick={onStart} disabled={!allSeated}>
@@ -107,7 +118,7 @@ export default function LivingRoomLobby({
       <div className="lobby-hud lobby-hud-bottom">
         <div className="lobby-state">
           <strong>{me?.seated ? "已就座" : nearbySeatIndex !== null ? `沙發 ${nearbySeatIndex + 1}` : "客廳中"}</strong>
-          <span>{connectedPlayers.filter((player) => player.seated).length} / {connectedPlayers.length} 已坐下</span>
+          <span>{seatedCount} / {connectedPlayers.length} 已坐下</span>
         </div>
         {me?.seated ? (
           <button onClick={onStand}>站起來</button>
