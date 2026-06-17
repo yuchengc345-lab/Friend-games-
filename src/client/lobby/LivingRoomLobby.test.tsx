@@ -179,6 +179,21 @@ describe("LivingRoomLobby", () => {
     expect(onSit).toHaveBeenCalledWith(2);
   });
 
+  it("uses translucent night-lounge HUD panels without hiding controls", () => {
+    const css = normalizeCss(readFileSync("src/client/styles.css", "utf8"));
+
+    expectCssRule(css, ".lobby-hud", [
+      "background: rgba(7, 14, 27, 0.68);",
+      "border: 1px solid rgba(125, 211, 252, 0.28);",
+      "box-shadow: 0 18px 42px rgba(2, 6, 23, 0.28);"
+    ]);
+    expectCssRule(css, ".lobby-hud .eyebrow", ["color: #8ee8ff;"]);
+    expectCssRule(css, ".ready-badge", [
+      "background: rgba(15, 23, 42, 0.78);",
+      "color: #d8f6ff;"
+    ]);
+  });
+
   it("keeps mobile lobby HUD controls clear of the lower-left joystick", () => {
     const css = normalizeCss(readFileSync("src/client/styles.css", "utf8"));
     const mobileCss = css.slice(css.indexOf("@media (max-width: 760px)"));

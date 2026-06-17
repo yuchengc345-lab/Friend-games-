@@ -250,11 +250,16 @@ input {
 .lobby-hud {
   position: absolute;
   z-index: 2;
-  border: 1px solid rgba(203, 213, 225, 0.78);
+  border: 1px solid rgba(125, 211, 252, 0.28);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.88);
-  box-shadow: 0 14px 34px rgba(24, 33, 47, 0.12);
-  backdrop-filter: blur(10px);
+  background: rgba(7, 14, 27, 0.68);
+  box-shadow: 0 18px 42px rgba(2, 6, 23, 0.28);
+  color: #eef8ff;
+  backdrop-filter: blur(12px);
+}
+
+.lobby-hud .eyebrow {
+  color: #8ee8ff;
 }
 
 .lobby-hud-top {
@@ -281,11 +286,11 @@ input {
 }
 
 .ready-badge {
-  border: 1px solid #d6dfec;
+  border: 1px solid rgba(125, 211, 252, 0.34);
   border-radius: 999px;
   padding: 8px 10px;
-  background: rgba(255, 255, 255, 0.82);
-  color: #4c5d74;
+  background: rgba(15, 23, 42, 0.78);
+  color: #d8f6ff;
   font-size: 0.86rem;
   font-weight: 900;
   white-space: nowrap;
@@ -318,7 +323,8 @@ input {
   grid-template-columns: auto minmax(0, 1fr);
   min-height: 42px;
   padding: 8px 10px;
-  background: rgba(248, 250, 253, 0.84);
+  border-color: rgba(125, 211, 252, 0.2);
+  background: rgba(15, 23, 42, 0.62);
 }
 
 .player-list.compact .player-nickname,
@@ -331,6 +337,7 @@ input {
 
 .player-list.compact .player-row small {
   grid-column: 2;
+  color: #a8bed6;
 }
 
 .player-color-dot {
@@ -351,34 +358,34 @@ input {
   display: grid;
   gap: 2px;
   min-height: 52px;
-  border: 1px solid #d8e0ec;
+  border: 1px solid rgba(125, 211, 252, 0.2);
   border-radius: 8px;
   padding: 8px;
-  background: #ffffff;
-  color: #5d6b80;
+  background: rgba(15, 23, 42, 0.68);
+  color: #a8bed6;
   font-size: 0.82rem;
 }
 
 .seat-pill strong {
   overflow: hidden;
-  color: #18212f;
+  color: #eef8ff;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .seat-pill.occupied {
-  border-color: #21a67a;
-  background: #ebfbf5;
+  border-color: rgba(34, 211, 238, 0.48);
+  background: rgba(8, 47, 73, 0.76);
 }
 
 .ready-message,
 .lobby-camera-hint {
   margin: 0;
-  border: 1px solid #dbe4ef;
+  border: 1px solid rgba(125, 211, 252, 0.2);
   border-radius: 8px;
   padding: 8px 10px;
-  background: rgba(248, 250, 253, 0.9);
-  color: #526178;
+  background: rgba(15, 23, 42, 0.66);
+  color: #d8f6ff;
   font-size: 0.86rem;
   font-weight: 800;
 }
@@ -405,7 +412,7 @@ input {
 }
 
 .lobby-state span {
-  color: #68778e;
+  color: #a8bed6;
   font-size: 0.86rem;
 }
 

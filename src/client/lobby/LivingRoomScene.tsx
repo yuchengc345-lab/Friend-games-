@@ -28,6 +28,30 @@ const POSE_SEND_INTERVAL_MS = 90;
 const JOYSTICK_RADIUS = 58;
 const JOYSTICK_TOUCH_RADIUS = 78;
 
+export const NIGHT_TECH_LOUNGE_PALETTE = {
+  background: "#050b16",
+  floor: "#0f172a",
+  floorTrim: "#1e3a5f",
+  primaryNeon: "#22d3ee",
+  secondaryNeon: "#d946ef",
+  sofa: "#263b63",
+  sofaTrim: "#5b7fb8",
+  display: "#020617",
+  glass: "#7dd3fc",
+  skylineNear: "#13233c",
+  skylineFar: "#0b1220"
+} as const;
+
+export const NIGHT_TECH_LOUNGE_OBJECT_NAMES = {
+  root: "night-tech-lounge-root",
+  skyline: "night-city-skyline",
+  glass: "tinted-glass-shell",
+  floorLights: "floor-light-guides",
+  sofas: "competition-sofas",
+  displayWall: "quiz-display-wall",
+  seatMarkers: "integrated-seat-markers"
+} as const;
+
 export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatChange }: LivingRoomSceneProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const roomRef = useRef(room);
@@ -54,7 +78,7 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
     if (!mount) return;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#e9eef6");
+    scene.background = new THREE.Color(NIGHT_TECH_LOUNGE_PALETTE.background);
 
     const camera = new THREE.PerspectiveCamera(55, mount.clientWidth / mount.clientHeight, 0.1, 100);
     let renderer: THREE.WebGLRenderer;
@@ -70,12 +94,15 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
     renderer.shadowMap.enabled = true;
     mount.appendChild(renderer.domElement);
 
-    const ambient = new THREE.HemisphereLight("#ffffff", "#9fb0c8", 1.5);
+    const ambient = new THREE.HemisphereLight("#9bdcff", "#030712", 1.25);
     scene.add(ambient);
-    const key = new THREE.DirectionalLight("#ffffff", 2.4);
-    key.position.set(2, 5, 4);
+    const key = new THREE.DirectionalLight("#dff7ff", 2.0);
+    key.position.set(2.2, 5.2, 3.6);
     key.castShadow = true;
     scene.add(key);
+    const rim = new THREE.PointLight(NIGHT_TECH_LOUNGE_PALETTE.primaryNeon, 1.4, 7);
+    rim.position.set(0, 2.5, 2.1);
+    scene.add(rim);
 
     const roomGroup = buildRoom(scene);
 
@@ -225,6 +252,7 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
         disposeGroup(avatar.group);
       }
       for (const marker of seatMarkers.values()) {
+        marker.mesh.parent?.remove(marker.mesh);
         scene.remove(marker.mesh);
         marker.mesh.geometry.dispose();
         const material = marker.mesh.material;
@@ -256,67 +284,127 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
   );
 }
 
+interface LoungeMaterials {
+  floor: THREE.Material;
+  floorTrim: THREE.Material;
+  glass: THREE.Material;
+  frame: THREE.Material;
+  sofa: THREE.Material;
+  sofaAccent: THREE.Material;
+  display: THREE.Material;
+  neon: THREE.Material;
+  neonPink: THREE.Material;
+  skylineNear: THREE.Material;
+  skylineFar: THREE.Material;
+}
+
+function createLoungeMaterials(): LoungeMaterials {
+  const palette = NIGHT_TECH_LOUNGE_PALETTE;
+  return {
+    floor: new THREE.MeshStandardMaterial({
+      color: palette.floor,
+      roughness: 0.38,
+      metalness: 0.18
+    }),
+    floorTrim: new THREE.MeshStandardMaterial({
+      color: palette.floorTrim,
+      emissive: palette.primaryNeon,
+      emissiveIntensity: 0.65,
+      roughness: 0.3
+    }),
+    glass: new THREE.MeshPhysicalMaterial({
+      color: palette.glass,
+      metalness: 0,
+      opacity: 0.2,
+      roughness: 0.04,
+      side: THREE.DoubleSide,
+      transparent: true,
+      transmission: 0.42
+    }),
+    frame: new THREE.MeshStandardMaterial({
+      color: "#1e293b",
+      roughness: 0.32,
+      metalness: 0.35
+    }),
+    sofa: new THREE.MeshStandardMaterial({
+      color: palette.sofa,
+      roughness: 0.58,
+      metalness: 0.08
+    }),
+    sofaAccent: new THREE.MeshStandardMaterial({
+      color: palette.sofaTrim,
+      roughness: 0.48,
+      metalness: 0.08
+    }),
+    display: new THREE.MeshStandardMaterial({
+      color: palette.display,
+      emissive: "#0f172a",
+      emissiveIntensity: 0.6,
+      roughness: 0.35
+    }),
+    neon: new THREE.MeshStandardMaterial({
+      color: palette.primaryNeon,
+      emissive: palette.primaryNeon,
+      emissiveIntensity: 1.8,
+      roughness: 0.25
+    }),
+    neonPink: new THREE.MeshStandardMaterial({
+      color: palette.secondaryNeon,
+      emissive: palette.secondaryNeon,
+      emissiveIntensity: 1.05,
+      roughness: 0.28
+    }),
+    skylineNear: new THREE.MeshStandardMaterial({
+      color: palette.skylineNear,
+      emissive: "#07111f",
+      emissiveIntensity: 0.25,
+      roughness: 0.72
+    }),
+    skylineFar: new THREE.MeshStandardMaterial({
+      color: palette.skylineFar,
+      roughness: 0.84
+    })
+  };
+}
+
 function buildRoom(scene: THREE.Scene) {
   const roomGroup = new THREE.Group();
+  roomGroup.name = NIGHT_TECH_LOUNGE_OBJECT_NAMES.root;
   scene.add(roomGroup);
 
-  const floorMaterial = new THREE.MeshStandardMaterial({ color: "#d8c9b1", roughness: 0.8 });
-  const glassMaterial = new THREE.MeshPhysicalMaterial({
-    color: "#dcecff",
-    metalness: 0,
-    opacity: 0.24,
-    roughness: 0.05,
-    side: THREE.DoubleSide,
-    transparent: true,
-    transmission: 0.72
-  });
-  const frameMaterial = new THREE.MeshStandardMaterial({ color: "#a7b7ca", roughness: 0.45 });
-  const sofaMaterial = new THREE.MeshStandardMaterial({ color: "#4464a8", roughness: 0.7 });
-  const rugMaterial = new THREE.MeshStandardMaterial({ color: "#31446f", roughness: 0.72 });
-  const sofaAccentMaterial = new THREE.MeshStandardMaterial({ color: "#6f8fd0", roughness: 0.65 });
-  const tvMaterial = new THREE.MeshStandardMaterial({ color: "#101722", roughness: 0.45 });
-  const lightMaterial = new THREE.MeshStandardMaterial({ color: "#65d4ff", emissive: "#1d8fd1", emissiveIntensity: 1.4 });
-  const hillMaterial = new THREE.MeshStandardMaterial({ color: "#78a974", roughness: 0.9 });
-  const cityMaterial = new THREE.MeshStandardMaterial({ color: "#9fb0c6", roughness: 0.7 });
+  const materials = createLoungeMaterials();
 
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.12, 6.2), floorMaterial);
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.12, 6.2), materials.floor);
   floor.position.set(0, -0.06, 0);
   floor.receiveShadow = true;
   roomGroup.add(floor);
 
-  addOutdoorScenery(roomGroup, hillMaterial, cityMaterial);
-  addRug(roomGroup, rugMaterial);
+  addOutdoorScenery(roomGroup, materials);
+  addGlassShell(roomGroup, materials);
+  addFloorLightGuides(roomGroup, materials);
+  addRug(roomGroup, materials.floorTrim);
+  addCompetitionSofas(roomGroup, materials);
+  addQuizDisplayWall(roomGroup, materials);
 
-  addGlassWall(roomGroup, new THREE.Vector3(0, 1.55, -3.05), new THREE.Vector3(9.5, 3.1, 0.08), glassMaterial, frameMaterial);
-  addGlassWall(roomGroup, new THREE.Vector3(-4.75, 1.55, 0), new THREE.Vector3(0.08, 3.1, 6.2), glassMaterial, frameMaterial);
-  addGlassWall(roomGroup, new THREE.Vector3(4.75, 1.55, 0), new THREE.Vector3(0.08, 3.1, 6.2), glassMaterial, frameMaterial);
-
-  for (const seat of SEAT_TRANSFORMS) {
-    addSofa(roomGroup, seat, sofaMaterial, sofaAccentMaterial);
-  }
-
-  addQuizDisplayWall(roomGroup, tvMaterial, lightMaterial);
   return roomGroup;
 }
 
-function addOutdoorScenery(
-  target: THREE.Object3D,
-  hillMaterial: THREE.Material,
-  cityMaterial: THREE.Material
-) {
-  const hillBack = new THREE.Mesh(new THREE.BoxGeometry(11, 1.3, 0.18), hillMaterial);
-  hillBack.position.set(0, 0.58, -4.45);
-  target.add(hillBack);
+function addOutdoorScenery(target: THREE.Object3D, materials: LoungeMaterials) {
+  const group = new THREE.Group();
+  group.name = NIGHT_TECH_LOUNGE_OBJECT_NAMES.skyline;
+  target.add(group);
 
-  const hillSide = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.05, 7.2), hillMaterial);
-  hillSide.position.set(-6.1, 0.48, 0);
-  target.add(hillSide);
+  const horizon = new THREE.Mesh(new THREE.BoxGeometry(12, 0.08, 0.08), materials.neon);
+  horizon.position.set(0, 1.05, -4.6);
+  group.add(horizon);
 
-  for (let i = 0; i < 9; i += 1) {
-    const height = 0.45 + (i % 4) * 0.18;
-    const block = new THREE.Mesh(new THREE.BoxGeometry(0.42, height, 0.32), cityMaterial);
-    block.position.set(-3.9 + i * 0.95, height / 2, -4.02);
-    target.add(block);
+  for (let i = 0; i < 18; i += 1) {
+    const height = 0.35 + (i % 5) * 0.22;
+    const width = 0.28 + (i % 3) * 0.08;
+    const material = i % 2 === 0 ? materials.skylineNear : materials.skylineFar;
+    const block = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.26), material);
+    block.position.set(-4.4 + i * 0.52, height / 2, -4.16);
+    group.add(block);
   }
 }
 
@@ -327,63 +415,109 @@ function addRug(target: THREE.Object3D, material: THREE.Material) {
   target.add(rug);
 }
 
-function addSofa(
-  target: THREE.Object3D,
-  seat: { x: number; z: number },
-  sofaMaterial: THREE.Material,
-  accentMaterial: THREE.Material
-) {
+function addGlassShell(target: THREE.Object3D, materials: LoungeMaterials) {
+  const group = new THREE.Group();
+  group.name = NIGHT_TECH_LOUNGE_OBJECT_NAMES.glass;
+  target.add(group);
+
+  addGlassWall(group, new THREE.Vector3(0, 1.55, -3.05), new THREE.Vector3(9.5, 3.1, 0.08), materials.glass, materials.frame);
+  addGlassWall(group, new THREE.Vector3(-4.75, 1.55, 0), new THREE.Vector3(0.08, 3.1, 6.2), materials.glass, materials.frame);
+  addGlassWall(group, new THREE.Vector3(4.75, 1.55, 0), new THREE.Vector3(0.08, 3.1, 6.2), materials.glass, materials.frame);
+}
+
+function addFloorLightGuides(target: THREE.Object3D, materials: LoungeMaterials) {
+  const group = new THREE.Group();
+  group.name = NIGHT_TECH_LOUNGE_OBJECT_NAMES.floorLights;
+  target.add(group);
+
+  for (const x of [-2.55, -0.85, 0.85, 2.55]) {
+    const guide = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.018, 3.6), materials.neon);
+    guide.position.set(x, 0.035, -0.2);
+    group.add(guide);
+  }
+
+  const stageLine = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.018, 0.05), materials.neonPink);
+  stageLine.position.set(0, 0.04, 1.72);
+  group.add(stageLine);
+}
+
+function addCompetitionSofas(target: THREE.Object3D, materials: LoungeMaterials) {
+  const group = new THREE.Group();
+  group.name = NIGHT_TECH_LOUNGE_OBJECT_NAMES.sofas;
+  target.add(group);
+
+  for (const seat of SEAT_TRANSFORMS) {
+    addSofa(group, seat, materials);
+  }
+}
+
+function addSofa(target: THREE.Object3D, seat: { x: number; z: number }, materials: LoungeMaterials) {
   const group = new THREE.Group();
   group.position.set(seat.x, 0, seat.z);
 
-  const base = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.34, 0.88), sofaMaterial);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.34, 0.88), materials.sofa);
   base.position.set(0, 0.2, 0);
   base.castShadow = true;
   group.add(base);
 
-  const back = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.82, 0.18), sofaMaterial);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.82, 0.18), materials.sofa);
   back.position.set(0, 0.62, -0.44);
   back.castShadow = true;
   group.add(back);
 
   for (const side of [-1, 1]) {
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.54, 0.88), sofaMaterial);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.54, 0.88), materials.sofa);
     arm.position.set(side * 0.71, 0.42, 0);
     arm.castShadow = true;
     group.add(arm);
   }
 
-  const cushion = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.08, 0.62), accentMaterial);
+  const cushion = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.08, 0.62), materials.sofaAccent);
   cushion.position.set(0, 0.42, 0.08);
   cushion.castShadow = true;
   group.add(cushion);
 
+  const trimLight = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.04, 0.05), materials.neon);
+  trimLight.position.set(0, 0.5, 0.44);
+  group.add(trimLight);
+
+  for (const side of [-1, 1]) {
+    const sideTrim = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.3, 0.68), materials.neonPink);
+    sideTrim.position.set(side * 0.78, 0.36, 0.04);
+    group.add(sideTrim);
+  }
+
   target.add(group);
 }
 
-function addQuizDisplayWall(
-  target: THREE.Object3D,
-  tvMaterial: THREE.Material,
-  lightMaterial: THREE.Material
-) {
-  const panel = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.65, 0.14), tvMaterial);
-  panel.position.set(0, 1.25, 2.34);
-  panel.rotation.y = Math.PI;
-  target.add(panel);
+function addQuizDisplayWall(target: THREE.Object3D, materials: LoungeMaterials) {
+  const group = new THREE.Group();
+  group.name = NIGHT_TECH_LOUNGE_OBJECT_NAMES.displayWall;
+  target.add(group);
 
-  const header = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.12, 0.08), lightMaterial);
-  header.position.set(0, 1.92, 2.24);
-  target.add(header);
+  const screenGlow = new THREE.Mesh(new THREE.BoxGeometry(3.35, 1.92, 0.05), materials.neon);
+  screenGlow.position.set(0, 1.25, 2.28);
+  screenGlow.rotation.y = Math.PI;
+  group.add(screenGlow);
+
+  const panel = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.65, 0.14), materials.display);
+  panel.position.set(0, 1.25, 2.22);
+  panel.rotation.y = Math.PI;
+  group.add(panel);
+
+  const header = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.12, 0.08), materials.neon);
+  header.position.set(0, 1.92, 2.15);
+  group.add(header);
 
   for (const x of [-1.35, 1.35]) {
-    const sideLight = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.32, 0.08), lightMaterial);
-    sideLight.position.set(x, 1.25, 2.23);
-    target.add(sideLight);
+    const sideLight = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.32, 0.08), materials.neonPink);
+    sideLight.position.set(x, 1.25, 2.14);
+    group.add(sideLight);
   }
 
-  const stand = new THREE.Mesh(new THREE.BoxGeometry(3.15, 0.34, 0.5), new THREE.MeshStandardMaterial({ color: "#70583f" }));
+  const stand = new THREE.Mesh(new THREE.BoxGeometry(3.15, 0.34, 0.5), materials.floorTrim);
   stand.position.set(0, 0.25, 2.58);
-  target.add(stand);
+  group.add(stand);
 }
 
 function addGlassWall(
@@ -442,13 +576,22 @@ function getFixedJoystickCenter(rect: DOMRect) {
 
 function createSeatMarkers(scene: THREE.Scene) {
   const markers = new Map<number, SeatMarkerObjects>();
+  const group = new THREE.Group();
+  group.name = NIGHT_TECH_LOUNGE_OBJECT_NAMES.seatMarkers;
+  scene.add(group);
+
   for (const seat of SEAT_TRANSFORMS) {
     const mesh = new THREE.Mesh(
       new THREE.CylinderGeometry(0.32, 0.32, 0.025, 28),
-      new THREE.MeshStandardMaterial({ color: "#f6d66f", emissive: "#000000", roughness: 0.45 })
+      new THREE.MeshStandardMaterial({
+        color: "#102033",
+        emissive: NIGHT_TECH_LOUNGE_PALETTE.primaryNeon,
+        emissiveIntensity: 0.25,
+        roughness: 0.35
+      })
     );
     mesh.position.set(seat.x, 0.035, seat.z + 0.48);
-    scene.add(mesh);
+    group.add(mesh);
     markers.set(seat.index, { mesh });
   }
   return markers;
@@ -464,17 +607,17 @@ function updateSeatMarkers(
     if (!marker) continue;
     const material = marker.mesh.material as THREE.MeshStandardMaterial;
     if (seat.index === nearbySeatIndex) {
-      material.color.set("#facc15");
-      material.emissive.set("#f59e0b");
-      material.emissiveIntensity = 0.7;
+      material.color.set("#22d3ee");
+      material.emissive.set(NIGHT_TECH_LOUNGE_PALETTE.primaryNeon);
+      material.emissiveIntensity = 1.05;
     } else if (seat.occupantId) {
       material.color.set("#34d399");
-      material.emissive.set("#047857");
-      material.emissiveIntensity = 0.35;
+      material.emissive.set("#10b981");
+      material.emissiveIntensity = 0.55;
     } else {
-      material.color.set("#e5e7eb");
-      material.emissive.set("#000000");
-      material.emissiveIntensity = 0;
+      material.color.set("#102033");
+      material.emissive.set(NIGHT_TECH_LOUNGE_PALETTE.primaryNeon);
+      material.emissiveIntensity = 0.25;
     }
   }
 }

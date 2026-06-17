@@ -44,7 +44,7 @@ export default function LivingRoomLobby({
 
       <div className="lobby-hud lobby-hud-top">
         <div>
-          <p className="eyebrow">玻璃景觀競賽休息室</p>
+          <p className="eyebrow">夜景競技休息室</p>
           <h2>房間 {room.code}</h2>
         </div>
         <div className="lobby-top-actions">
