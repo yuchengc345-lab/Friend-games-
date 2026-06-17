@@ -223,6 +223,30 @@ input {
   touch-action: none;
 }
 
+.scene-fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-content: center;
+  gap: 8px;
+  padding: 24px;
+  background: linear-gradient(180deg, #e9eef6, #d8e3ef);
+  color: #263348;
+  text-align: center;
+}
+
+.scene-fallback strong {
+  font-size: 1.1rem;
+}
+
+.scene-fallback span {
+  max-width: 360px;
+  color: #53657d;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
 .lobby-hud {
   position: absolute;
   z-index: 2;
@@ -929,6 +953,18 @@ input {
     min-height: calc(100svh - 112px);
     border-radius: 0;
     margin-inline: -10px;
+  }
+
+  .scene-fallback {
+    place-content: start center;
+    justify-items: center;
+    padding: 160px 24px 0;
+    text-align: center;
+  }
+
+  .scene-fallback span {
+    max-width: 320px;
+    font-size: 0.82rem;
   }
 
   .lobby-hud-top {

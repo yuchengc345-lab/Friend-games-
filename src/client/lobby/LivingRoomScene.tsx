@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import type { Player, PlayerPose, PublicRoom } from "../../shared/types";
 import { distance2d, SEAT_TRANSFORMS, clampPose } from "./lobbyTypes";
@@ -34,6 +34,7 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
   const playerIdRef = useRef(playerId);
   const onPoseRef = useRef(onPose);
   const onNearbySeatChangeRef = useRef(onNearbySeatChange);
+  const [renderError, setRenderError] = useState(false);
 
   useEffect(() => {
     roomRef.current = room;
@@ -56,7 +57,14 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
     scene.background = new THREE.Color("#e9eef6");
 
     const camera = new THREE.PerspectiveCamera(55, mount.clientWidth / mount.clientHeight, 0.1, 100);
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      setRenderError(false);
+    } catch {
+      setRenderError(true);
+      return undefined;
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(mount.clientWidth, mount.clientHeight);
     renderer.shadowMap.enabled = true;
@@ -235,6 +243,12 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
 
   return (
     <div className="living-room-scene" ref={mountRef}>
+      {renderError ? (
+        <div className="scene-fallback" role="status">
+          <strong>3D 客廳無法啟動</strong>
+          <span>這個瀏覽器目前無法建立 WebGL 畫面，請換用支援硬體加速的瀏覽器或裝置。</span>
+        </div>
+      ) : null}
       <div className="joystick-hint">
         <span />
       </div>
