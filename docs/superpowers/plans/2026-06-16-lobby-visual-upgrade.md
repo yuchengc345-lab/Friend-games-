@@ -22,7 +22,7 @@
 **Files:**
 - Create: `src/client/lobby/LivingRoomLobby.test.tsx`
 
-- [ ] **Step 1: Write tests for lobby readiness UI**
+- [x] **Step 1: Write tests for lobby readiness UI**
 
 Create `src/client/lobby/LivingRoomLobby.test.tsx` with:
 
@@ -172,7 +172,7 @@ describe("LivingRoomLobby", () => {
 });
 ```
 
-- [ ] **Step 2: Run the new test and verify it fails**
+- [x] **Step 2: Run the new test and verify it fails**
 
 Run:
 
@@ -182,7 +182,7 @@ PATH=/Users/woshiyiduoyun/.cache/codex-runtimes/codex-primary-runtime/dependenci
 
 Expected: FAIL because `LivingRoomLobby` does not yet render `1 / 2 已就座`, `拖曳右側轉鏡頭`, `移動中`, or `全員就座，可以開始`.
 
-- [ ] **Step 3: Commit the failing test**
+- [x] **Step 3: Commit the failing test**
 
 ```bash
 git add src/client/lobby/LivingRoomLobby.test.tsx
@@ -196,7 +196,7 @@ git commit -m "test: cover lobby readiness hud"
 - Modify: `src/client/styles.css`
 - Test: `src/client/lobby/LivingRoomLobby.test.tsx`
 
-- [ ] **Step 1: Add derived lobby labels and readiness state**
+- [x] **Step 1: Add derived lobby labels and readiness state**
 
 In `LivingRoomLobby.tsx`, after `unseatedPlayers`, add:
 
@@ -206,7 +206,7 @@ In `LivingRoomLobby.tsx`, after `unseatedPlayers`, add:
   const hostReadyText = allSeated ? "全員就座，可以開始" : "等待所有人坐下";
 ```
 
-- [ ] **Step 2: Replace the top HUD content**
+- [x] **Step 2: Replace the top HUD content**
 
 Change the top HUD to include seating progress:
 
@@ -223,7 +223,7 @@ Change the top HUD to include seating progress:
       </div>
 ```
 
-- [ ] **Step 3: Replace each player row status text**
+- [x] **Step 3: Replace each player row status text**
 
 Inside the player list map, replace the current `<small>` contents with:
 
@@ -238,7 +238,7 @@ Inside the player list map, replace the current `<small>` contents with:
 
 The row should contain the color dot before the nickname. Keep `key={player.id}` unchanged.
 
-- [ ] **Step 4: Add camera hint and host ready text**
+- [x] **Step 4: Add camera hint and host ready text**
 
 Below the seat status block, add:
 
@@ -252,7 +252,7 @@ Above the host start button, add:
         {isHost ? <p className={allSeated ? "ready-message ready" : "ready-message"}>{hostReadyText}</p> : null}
 ```
 
-- [ ] **Step 5: Add HUD CSS**
+- [x] **Step 5: Add HUD CSS**
 
 In `src/client/styles.css`, near existing lobby HUD styles, add:
 
@@ -316,7 +316,7 @@ Update `.player-list.compact .player-row` to use a dot/name/status grid:
 }
 ```
 
-- [ ] **Step 6: Run the lobby test**
+- [x] **Step 6: Run the lobby test**
 
 Run:
 
@@ -326,7 +326,7 @@ PATH=/Users/woshiyiduoyun/.cache/codex-runtimes/codex-primary-runtime/dependenci
 
 Expected: PASS.
 
-- [ ] **Step 7: Commit HUD update**
+- [x] **Step 7: Commit HUD update**
 
 ```bash
 git add src/client/lobby/LivingRoomLobby.tsx src/client/styles.css src/client/lobby/LivingRoomLobby.test.tsx
@@ -338,7 +338,7 @@ git commit -m "feat: improve lobby readiness hud"
 **Files:**
 - Modify: `src/client/lobby/LivingRoomScene.tsx`
 
-- [ ] **Step 1: Add visual materials and call new helpers**
+- [x] **Step 1: Add visual materials and call new helpers**
 
 In `buildRoom(scene)`, add or replace materials so the room has varied glass, floor, rug, sofa, wall, light, and scenery colors:
 
@@ -371,7 +371,7 @@ Replace the simple TV and stand block with:
   addQuizDisplayWall(scene, tvMaterial, lightMaterial);
 ```
 
-- [ ] **Step 2: Add scenery helper**
+- [x] **Step 2: Add scenery helper**
 
 Add below `buildRoom`:
 
@@ -398,7 +398,7 @@ function addOutdoorScenery(
 }
 ```
 
-- [ ] **Step 3: Add rug and sofa helpers**
+- [x] **Step 3: Add rug and sofa helpers**
 
 Add:
 
@@ -445,7 +445,7 @@ function addSofa(
 }
 ```
 
-- [ ] **Step 4: Add quiz display wall helper**
+- [x] **Step 4: Add quiz display wall helper**
 
 Add:
 
@@ -476,7 +476,7 @@ function addQuizDisplayWall(
 }
 ```
 
-- [ ] **Step 5: Add dynamic seat markers in avatar sync loop**
+- [x] **Step 5: Add dynamic seat markers in avatar sync loop**
 
 Add an interface:
 
@@ -556,7 +556,7 @@ function updateSeatMarkers(
 }
 ```
 
-- [ ] **Step 6: Run TypeScript build**
+- [x] **Step 6: Run TypeScript build**
 
 Run:
 
@@ -566,7 +566,7 @@ PATH=/Users/woshiyiduoyun/.cache/codex-runtimes/codex-primary-runtime/dependenci
 
 Expected: PASS. Fix any TypeScript errors before continuing.
 
-- [ ] **Step 7: Commit scene upgrade**
+- [x] **Step 7: Commit scene upgrade**
 
 ```bash
 git add src/client/lobby/LivingRoomScene.tsx
@@ -579,7 +579,7 @@ git commit -m "feat: upgrade lobby scene visuals"
 - Modify: `src/client/styles.css`
 - Test: `src/client/lobby/LivingRoomLobby.test.tsx`
 
-- [ ] **Step 1: Add mobile-safe top HUD CSS**
+- [x] **Step 1: Add mobile-safe top HUD CSS**
 
 Inside the existing mobile media query, add:
 
@@ -600,7 +600,7 @@ Inside the existing mobile media query, add:
   }
 ```
 
-- [ ] **Step 2: Refine side HUD and bottom HUD on mobile**
+- [x] **Step 2: Refine side HUD and bottom HUD on mobile**
 
 In the mobile media query, update existing blocks:
 
@@ -625,7 +625,7 @@ In the mobile media query, update existing blocks:
 
 Keep the joystick fixed on the lower-left so the player list does not fully cover it.
 
-- [ ] **Step 3: Run all tests**
+- [x] **Step 3: Run all tests**
 
 Run:
 
@@ -635,7 +635,7 @@ PATH=/Users/woshiyiduoyun/.cache/codex-runtimes/codex-primary-runtime/dependenci
 
 Expected: PASS.
 
-- [ ] **Step 4: Commit CSS polish**
+- [x] **Step 4: Commit CSS polish**
 
 ```bash
 git add src/client/styles.css src/client/lobby/LivingRoomLobby.test.tsx
@@ -647,7 +647,7 @@ git commit -m "feat: polish mobile lobby layout"
 **Files:**
 - No new files.
 
-- [ ] **Step 1: Run full tests**
+- [x] **Step 1: Run full tests**
 
 Run:
 
@@ -657,7 +657,7 @@ PATH=/Users/woshiyiduoyun/.cache/codex-runtimes/codex-primary-runtime/dependenci
 
 Expected: PASS with all test files passing.
 
-- [ ] **Step 2: Run production build**
+- [x] **Step 2: Run production build**
 
 Run:
 
@@ -667,7 +667,7 @@ PATH=/Users/woshiyiduoyun/.cache/codex-runtimes/codex-primary-runtime/dependenci
 
 Expected: PASS. Vite may warn about a chunk larger than 500 kB; that warning is acceptable if the command exits 0.
 
-- [ ] **Step 3: Browser verification**
+- [x] **Step 3: Browser verification**
 
 Start or reuse the local production server, then inspect:
 
@@ -675,7 +675,7 @@ Start or reuse the local production server, then inspect:
 - Mobile viewport: joystick, sit/stand button, room code, seating progress, and player readiness panel do not overlap incoherently.
 - Interaction: moving near a sofa changes the action to `坐下`; sitting changes it to `站起來`; host start remains gated by all connected players being seated.
 
-- [ ] **Step 4: Report completion**
+- [x] **Step 4: Report completion**
 
 Report:
 
