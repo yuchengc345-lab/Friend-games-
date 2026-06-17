@@ -125,6 +125,17 @@ describe("LivingRoomLobby", () => {
     expect(screen.getByText("還需要坐下：朋友一")).toBeInTheDocument();
   });
 
+  it("truncates compact lobby player labels before they can crowd mobile rows", () => {
+    const css = normalizeCss(readFileSync("src/client/styles.css", "utf8"));
+
+    expectCssRule(css, ".player-list.compact .player-nickname, .player-list.compact .player-status", [
+      "min-width: 0;",
+      "overflow: hidden;",
+      "text-overflow: ellipsis;",
+      "white-space: nowrap;"
+    ]);
+  });
+
   it("shows a ready host start state when every connected player is seated", () => {
     const readyRoom: PublicRoom = {
       ...baseRoom,

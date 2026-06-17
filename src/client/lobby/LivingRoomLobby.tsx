@@ -61,8 +61,8 @@ export default function LivingRoomLobby({
           {room.players.map((player) => (
             <div className="player-row" key={player.id}>
               <span className="player-color-dot" style={{ background: player.avatarColor }} aria-hidden="true" />
-              <span>{player.nickname}</span>
-              <small>
+              <span className="player-nickname">{player.nickname}</span>
+              <small className="player-status">
                 {player.isHost ? "房主 · " : ""}
                 {player.connected ? (player.seated ? "已就座" : "移動中") : "離線"}
               </small>

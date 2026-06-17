@@ -321,6 +321,14 @@ input {
   background: rgba(248, 250, 253, 0.84);
 }
 
+.player-list.compact .player-nickname,
+.player-list.compact .player-status {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .player-list.compact .player-row small {
   grid-column: 2;
 }
