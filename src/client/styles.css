@@ -583,10 +583,12 @@ input {
 }
 
 .self-avatar-wrap {
+  position: relative;
   display: grid;
   place-items: center;
   width: min(140px, 42vw);
   aspect-ratio: 1;
+  padding-bottom: 28px;
 }
 
 .stage-avatar {
@@ -621,7 +623,7 @@ input {
   transform: translateX(-50%);
 }
 
-.stage-avatar span {
+.stage-avatar .avatar-arms {
   position: absolute;
   left: 20px;
   top: 66px;
@@ -633,8 +635,26 @@ input {
   border-radius: 12px;
 }
 
+.stage-avatar .avatar-face {
+  position: absolute;
+  left: 50%;
+  top: 22px;
+  z-index: 2;
+  width: 24px;
+  height: 12px;
+  border-bottom: 4px solid #18212f;
+  border-radius: 0 0 18px 18px;
+  box-shadow: -10px -10px 0 -7px #18212f, 10px -10px 0 -7px #18212f;
+  transform: translateX(-50%);
+}
+
 .avatar-correct {
   animation: avatar-jump 720ms ease-in-out infinite;
+}
+
+.avatar-correct .avatar-face {
+  border-bottom-color: #ffffff;
+  box-shadow: -10px -10px 0 -7px #ffffff, 10px -10px 0 -7px #ffffff;
 }
 
 .avatar-wrong::before {
@@ -645,9 +665,49 @@ input {
   transform: translateX(-50%) rotate(3deg);
 }
 
+.avatar-wrong .avatar-face {
+  top: 28px;
+  border-top: 4px solid #18212f;
+  border-bottom: 0;
+  border-radius: 18px 18px 0 0;
+}
+
 .avatar-missed {
   opacity: 0.62;
   filter: grayscale(0.42);
+}
+
+.avatar-state-chip {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  z-index: 3;
+  border: 1px solid #d8e0ec;
+  border-radius: 999px;
+  padding: 4px 8px;
+  background: #ffffff;
+  color: #344258;
+  font-size: 0.78rem;
+  font-weight: 900;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.avatar-state-chip.correct {
+  border-color: #14825e;
+  background: #dff8ed;
+  color: #0f5f45;
+}
+
+.avatar-state-chip.wrong {
+  border-color: #c2412d;
+  background: #ffe3dc;
+  color: #8c2619;
+}
+
+.avatar-state-chip.missed {
+  background: #eef2f7;
+  color: #68778e;
 }
 
 .stage-player-name {
@@ -781,12 +841,74 @@ input {
   color: #68778e;
 }
 
-.opponent-dot {
-  width: 30px;
-  height: 30px;
+.mini-avatar {
+  position: relative;
+  width: 34px;
+  height: 44px;
+}
+
+.mini-avatar::before,
+.mini-avatar::after {
+  content: "";
+  position: absolute;
+  left: 50%;
   border: 2px solid rgba(24, 33, 47, 0.16);
-  border-radius: 50%;
   background: var(--avatar-color);
+  transform: translateX(-50%);
+}
+
+.mini-avatar::before {
+  top: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+
+.mini-avatar::after {
+  top: 19px;
+  width: 28px;
+  height: 24px;
+  border-radius: 13px 13px 9px 9px;
+}
+
+.mini-avatar span {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  z-index: 2;
+  width: 11px;
+  height: 7px;
+  border-bottom: 2px solid #18212f;
+  border-radius: 0 0 10px 10px;
+  box-shadow: -5px -5px 0 -4px #18212f, 5px -5px 0 -4px #18212f;
+  transform: translateX(-50%);
+}
+
+.mini-avatar-correct {
+  animation: avatar-mini-jump 780ms ease-in-out infinite;
+}
+
+.mini-avatar-correct::before,
+.mini-avatar-correct::after {
+  border-color: rgba(20, 130, 94, 0.6);
+  box-shadow: 0 0 0 3px rgba(20, 130, 94, 0.12);
+}
+
+.mini-avatar-wrong::before {
+  transform: translateX(-50%) translateY(5px) rotate(12deg);
+}
+
+.mini-avatar-wrong span {
+  top: 15px;
+  border-top: 2px solid #18212f;
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+}
+
+.mini-avatar-missed,
+.mini-avatar-empty {
+  opacity: 0.55;
+  filter: grayscale(0.35);
 }
 
 .stage-result-wrap {
@@ -823,6 +945,17 @@ input {
 
   50% {
     transform: translateX(-50%) translateY(16px) rotate(13deg);
+  }
+}
+
+@keyframes avatar-mini-jump {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  45% {
+    transform: translateY(-8px);
   }
 }
 
@@ -924,13 +1057,32 @@ input {
     border-radius: 18px 18px 12px 12px;
   }
 
-  .stage-avatar span {
+  .stage-avatar .avatar-arms {
     left: 13px;
     top: 42px;
     width: 28px;
     height: 22px;
     border-left-width: 4px;
     border-right-width: 4px;
+  }
+
+  .stage-avatar .avatar-face {
+    top: 14px;
+    width: 17px;
+    height: 9px;
+    border-bottom-width: 3px;
+    box-shadow: -7px -7px 0 -5px #18212f, 7px -7px 0 -5px #18212f;
+  }
+
+  .avatar-wrong .avatar-face {
+    top: 18px;
+    border-top-width: 3px;
+  }
+
+  .avatar-state-chip {
+    bottom: 0;
+    padding: 3px 7px;
+    font-size: 0.72rem;
   }
 
   .stage-player-status {

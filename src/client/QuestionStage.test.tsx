@@ -154,4 +154,23 @@ describe("QuestionStage", () => {
     expect(screen.getByRole("button", { name: "選項 B 保持適當空隙" })).toHaveClass("option-correct");
     vi.useRealTimers();
   });
+
+  it("shows explicit mobile avatar result states for self and opponents", () => {
+    render(
+      <QuestionStage
+        room={room}
+        playerId="host"
+        question={question}
+        remainingMs={0}
+        selectedOption={1}
+        results={resultPayload(0, 1)}
+        onSubmitAnswer={() => undefined}
+      />
+    );
+
+    expect(screen.getByTestId("self-avatar")).toHaveAttribute("aria-label", "自己的回答狀態：答錯");
+    expect(screen.getByTestId("self-avatar-state")).toHaveTextContent("答錯");
+    expect(screen.getByTestId("opponent-avatar-friend-1")).toHaveClass("mini-avatar-correct");
+    expect(screen.getByTestId("opponent-avatar-friend-1")).toHaveAttribute("aria-label", "朋友一：答對");
+  });
 });

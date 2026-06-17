@@ -20,6 +20,22 @@ function optionLetter(index: number) {
   return String.fromCharCode(65 + index);
 }
 
+type AvatarResultState = "thinking" | "selected" | "correct" | "wrong" | "missed";
+
+function getAvatarResultState(result: RoundPlayerResult | null | undefined, selectedOption: number | null = null): AvatarResultState {
+  if (!result) return selectedOption === null ? "thinking" : "selected";
+  if (result.optionIndex === null) return "missed";
+  return result.isCorrect ? "correct" : "wrong";
+}
+
+function getAvatarResultLabel(state: AvatarResultState, scoreEarned?: number) {
+  if (state === "correct") return scoreEarned === undefined ? "答對" : `答對 +${scoreEarned}`;
+  if (state === "wrong") return "答錯";
+  if (state === "missed") return "未作答";
+  if (state === "selected") return "已選";
+  return "思考中";
+}
+
 export default function QuestionStage({
   room,
   playerId,
@@ -109,22 +125,17 @@ function PlayerAvatarPanel({
   result: RoundPlayerResult | null;
   selectedOption: number | null;
 }) {
-  const avatarClass = result
-    ? result.optionIndex === null
-      ? "stage-avatar avatar-missed"
-      : result.isCorrect
-        ? "stage-avatar avatar-correct"
-        : "stage-avatar avatar-wrong"
-    : "stage-avatar";
+  const avatarState = getAvatarResultState(result, selectedOption);
+  const avatarClass =
+    avatarState === "thinking" || avatarState === "selected"
+      ? "stage-avatar"
+      : `stage-avatar avatar-${avatarState}`;
   const status = result
-    ? result.optionIndex === null
-      ? "未作答"
-      : result.isCorrect
-        ? `答對 +${result.scoreEarned}`
-        : "答錯"
+    ? getAvatarResultLabel(avatarState, result.scoreEarned)
     : selectedOption === null
       ? "思考中"
       : `已選 ${optionLetter(selectedOption)}`;
+  const stateLabel = getAvatarResultLabel(avatarState);
 
   return (
     <aside className="self-player-panel" data-testid="self-player-panel">
@@ -133,10 +144,17 @@ function PlayerAvatarPanel({
         <div
           className={avatarClass}
           data-testid="self-avatar"
+          role="img"
+          aria-label={`自己的回答狀態：${stateLabel}`}
+          data-result-state={avatarState}
           style={{ "--avatar-color": player?.avatarColor ?? "#1f5ecc" } as CSSProperties}
         >
-          <span />
+          <span className="avatar-arms" />
+          <span className="avatar-face" />
         </div>
+        <span className={`avatar-state-chip ${avatarState}`} data-testid="self-avatar-state">
+          {stateLabel}
+        </span>
       </div>
       <div className="stage-player-name">{player?.nickname ?? "玩家"}</div>
       <div className="stage-score">{player?.score ?? 0} 分</div>
@@ -160,12 +178,19 @@ function OpponentSlots({
       {slots.map((player, index) => {
         const result = player ? resultByPlayerId.get(player.id) : null;
         const status = getOpponentStatus(player, result);
+        const avatarState = getAvatarResultState(result);
+        const stateLabel = getAvatarResultLabel(avatarState);
         return (
           <div className={player ? "opponent-slot" : "opponent-slot empty"} key={player?.id ?? `empty-${index}`}>
             <div
-              className="opponent-dot"
+              className={player ? `mini-avatar mini-avatar-${avatarState}` : "mini-avatar mini-avatar-empty"}
+              data-testid={player ? `opponent-avatar-${player.id}` : undefined}
+              role={player ? "img" : undefined}
+              aria-label={player ? `${player.nickname}：${stateLabel}` : undefined}
               style={{ "--avatar-color": player?.avatarColor ?? "#d8e0ec" } as CSSProperties}
-            />
+            >
+              <span />
+            </div>
             <div>
               <strong>{player?.nickname ?? "空位"}</strong>
               <small>{player ? `${player.score} 分 · ${status}` : "等待朋友加入"}</small>
