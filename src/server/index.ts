@@ -11,6 +11,7 @@ import type {
   NextQuestionPayload,
   ReturnToLobbyPayload,
   RestartGamePayload,
+  SetQuestionCategoryPayload,
   SetQuestionCountPayload,
   SitPlayerPayload,
   StartGamePayload,
@@ -31,7 +32,9 @@ const PORT = Number(process.env.PORT ?? 3001);
 const HOST = process.env.HOST ?? "0.0.0.0";
 const roundTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const nextQuestionTimers = new Map<string, ReturnType<typeof setTimeout>>();
+const finalLobbyTimers = new Map<string, ReturnType<typeof setTimeout>>();
 const RESULT_DELAY_MS = 3000;
+const TELEVISION_RANKING_HOLD_MS = 30000;
 
 app.set("trust proxy", 1);
 
@@ -79,6 +82,14 @@ function clearNextQuestionTimer(roomCode: string) {
   }
 }
 
+function clearFinalLobbyTimer(roomCode: string) {
+  const timer = finalLobbyTimers.get(roomCode);
+  if (timer) {
+    clearTimeout(timer);
+    finalLobbyTimers.delete(roomCode);
+  }
+}
+
 function finishRound(roomCode: string) {
   clearRoundTimer(roomCode);
   try {
@@ -86,16 +97,31 @@ function finishRound(roomCode: string) {
     io.to(results.room.code).emit("game:results", results);
     io.to(results.room.code).emit("room:update", results.room);
     if (results.isFinalQuestion) {
-      io.to(results.room.code).emit("game:finished", {
-        room: results.room,
-        rankings: results.rankings
-      });
+      scheduleFinalLobbyReturn(results.room.code, results.rankings);
     } else {
       scheduleNextQuestion(results.room.code);
     }
   } catch {
     // The round may already be finished by a host action or disconnect cleanup.
   }
+}
+
+function scheduleFinalLobbyReturn(roomCode: string, rankings: ReturnType<GameStore["getPublicRoom"]>["rankings"]) {
+  clearFinalLobbyTimer(roomCode);
+  finalLobbyTimers.set(
+    roomCode,
+    setTimeout(() => {
+      clearFinalLobbyTimer(roomCode);
+      try {
+        const projectionExpiresAt = Date.now() + TELEVISION_RANKING_HOLD_MS;
+        const room = gameStore.returnFinishedGameToLivingRoomWithProjection(roomCode, rankings, projectionExpiresAt);
+        io.to(room.code).emit("game:returnedToLobby", room);
+        emitLobbyUpdate(room.code);
+      } catch {
+        // The room may have been restarted or removed before the final projection delay elapsed.
+      }
+    }, RESULT_DELAY_MS)
+  );
 }
 
 function scheduleRoundFinish(roomCode: string, durationMs: number) {
@@ -164,6 +190,15 @@ io.on("connection", (socket) => {
     }
   });
 
+  socket.on("room:setQuestionCategory", (payload: SetQuestionCategoryPayload) => {
+    try {
+      const room = gameStore.setQuestionCategory(payload.roomCode, socket.id, payload.questionCategory);
+      io.to(room.code).emit("room:update", room);
+    } catch (error) {
+      handleSocketError(socket.id, error);
+    }
+  });
+
   socket.on("player:pose", (payload: UpdatePlayerPosePayload) => {
     try {
       const room = gameStore.updatePlayerPose(payload.roomCode, socket.id, payload.pose);
@@ -194,6 +229,7 @@ io.on("connection", (socket) => {
   socket.on("game:start", (payload: StartGamePayload) => {
     try {
       clearNextQuestionTimer(payload.roomCode);
+      clearFinalLobbyTimer(payload.roomCode);
       const question = gameStore.startGame(payload.roomCode, socket.id);
       io.to(question.room.code).emit("game:question", toClientQuestionPayload(question));
       emitRoomUpdate(question.room.code);
@@ -236,6 +272,7 @@ io.on("connection", (socket) => {
     try {
       clearRoundTimer(payload.roomCode);
       clearNextQuestionTimer(payload.roomCode);
+      clearFinalLobbyTimer(payload.roomCode);
       const room = gameStore.restartGame(payload.roomCode, socket.id);
       io.to(room.code).emit("game:returnedToLobby", room);
       emitLobbyUpdate(room.code);
@@ -248,6 +285,7 @@ io.on("connection", (socket) => {
     try {
       clearRoundTimer(payload.roomCode);
       clearNextQuestionTimer(payload.roomCode);
+      clearFinalLobbyTimer(payload.roomCode);
       const room = gameStore.returnToLobby(payload.roomCode, socket.id);
       io.to(room.code).emit("game:returnedToLobby", room);
       emitLobbyUpdate(room.code);

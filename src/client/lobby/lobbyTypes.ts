@@ -12,18 +12,20 @@ export interface SeatTransform {
   rotation: number;
 }
 
+export const LOBBY_ROOM_SCALE = 3;
+
 export const SEAT_TRANSFORMS: SeatTransform[] = [
-  { index: 0, x: -2.25, z: -1.25, rotation: Math.PI },
-  { index: 1, x: -0.75, z: -1.25, rotation: Math.PI },
-  { index: 2, x: 0.75, z: -1.25, rotation: Math.PI },
-  { index: 3, x: 2.25, z: -1.25, rotation: Math.PI }
+  { index: 0, x: -6.75, z: -3.75, rotation: Math.PI },
+  { index: 1, x: -2.25, z: -3.75, rotation: Math.PI },
+  { index: 2, x: 2.25, z: -3.75, rotation: Math.PI },
+  { index: 3, x: 6.75, z: -3.75, rotation: Math.PI }
 ];
 
 export const ROOM_BOUNDS = {
-  minX: -4.2,
-  maxX: 4.2,
-  minZ: -2.4,
-  maxZ: 2.6
+  minX: -12.6,
+  maxX: 12.6,
+  minZ: -7.2,
+  maxZ: 7.8
 };
 
 export function clampPose(pose: PlayerPose): PlayerPose {

@@ -1,4 +1,12 @@
-import type { PlayerPose, PublicRoom, QuestionCount } from "../../shared/types";
+import { useState } from "react";
+import { QUESTION_CATEGORY_FILTERS } from "../../shared/types";
+import type {
+  PlayerPose,
+  PublicRoom,
+  QuestionCategoryFilter,
+  QuestionCount,
+  TelevisionProjection
+} from "../../shared/types";
 import LivingRoomScene from "./LivingRoomScene";
 
 interface LivingRoomLobbyProps {
@@ -6,12 +14,14 @@ interface LivingRoomLobbyProps {
   playerId: string | null;
   isHost: boolean;
   shareLink: string;
+  televisionProjection?: TelevisionProjection | null;
   nearbySeatIndex: number | null;
   onNearbySeatChange: (seatIndex: number | null) => void;
   onPose: (pose: PlayerPose) => void;
   onSit: (seatIndex: number) => void;
   onStand: () => void;
   onSetQuestionCount: (questionCount: QuestionCount) => void;
+  onSetQuestionCategory: (questionCategory: QuestionCategoryFilter) => void;
   onStart: () => void;
   onCopyLink: () => void;
 }
@@ -21,15 +31,18 @@ export default function LivingRoomLobby({
   playerId,
   isHost,
   shareLink,
+  televisionProjection = null,
   nearbySeatIndex,
   onNearbySeatChange,
   onPose,
   onSit,
   onStand,
   onSetQuestionCount,
+  onSetQuestionCategory,
   onStart,
   onCopyLink
 }: LivingRoomLobbyProps) {
+  const [isInfoPanelCollapsed, setIsInfoPanelCollapsed] = useState(false);
   const me = room.players.find((player) => player.id === playerId) ?? null;
   const connectedPlayers = room.players.filter((player) => player.connected);
   const allSeated = connectedPlayers.length >= 2 && connectedPlayers.every((player) => player.seated);
@@ -37,14 +50,21 @@ export default function LivingRoomLobby({
   const seatedCount = connectedPlayers.filter((player) => player.seated).length;
   const seatingProgress = `${seatedCount} / ${connectedPlayers.length} 已就座`;
   const hostReadyText = allSeated ? "全員就座，可以開始" : "等待所有人坐下";
+  const infoPanelLabel = isInfoPanelCollapsed ? "打開資訊面板" : "收起資訊面板";
 
   return (
     <section className="living-room-lobby">
-      <LivingRoomScene room={room} playerId={playerId} onPose={onPose} onNearbySeatChange={onNearbySeatChange} />
+      <LivingRoomScene
+        room={room}
+        playerId={playerId}
+        televisionProjection={televisionProjection}
+        onPose={onPose}
+        onNearbySeatChange={onNearbySeatChange}
+      />
 
       <div className="lobby-hud lobby-hud-top">
         <div>
-          <p className="eyebrow">夜景競技休息室</p>
+          <p className="eyebrow">明亮科技休息室</p>
           <h2>房間 {room.code}</h2>
         </div>
         <div className="lobby-top-actions">
@@ -55,7 +75,23 @@ export default function LivingRoomLobby({
         </div>
       </div>
 
-      <div className="lobby-hud lobby-hud-side">
+      <button
+        className="lobby-panel-toggle"
+        type="button"
+        aria-controls="lobby-info-panel"
+        aria-expanded={!isInfoPanelCollapsed}
+        aria-label={infoPanelLabel}
+        onClick={() => setIsInfoPanelCollapsed((collapsed) => !collapsed)}
+      >
+        面板
+      </button>
+
+      <div
+        className="lobby-hud lobby-hud-side"
+        id="lobby-info-panel"
+        data-collapsed={isInfoPanelCollapsed}
+        aria-hidden={isInfoPanelCollapsed}
+      >
         <p className="eyebrow">玩家 {connectedPlayers.length}/4</p>
         <div className="player-list compact">
           {room.players.map((player) => (
@@ -95,6 +131,22 @@ export default function LivingRoomLobby({
                 onClick={() => onSetQuestionCount(count as QuestionCount)}
               >
                 {count}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="field">
+          <label>題目分類</label>
+          <div className="segmented category-segmented">
+            {QUESTION_CATEGORY_FILTERS.map((category) => (
+              <button
+                key={category}
+                className={room.questionCategory === category ? "selected" : ""}
+                disabled={!isHost}
+                onClick={() => onSetQuestionCategory(category)}
+              >
+                {category}
               </button>
             ))}
           </div>

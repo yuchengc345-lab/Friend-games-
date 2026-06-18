@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { io } from "socket.io-client";
+import { QUESTION_CATEGORY_FILTERS } from "../shared/types";
 import type {
   ActiveQuestionPayload,
   FinishedPayload,
   PlayerPose,
   PublicRoom,
+  QuestionCategoryFilter,
   QuestionCount,
   ResultsPayload
 } from "../shared/types";
@@ -13,6 +15,7 @@ import QuestionStage from "./QuestionStage";
 
 const socket = io();
 const questionCounts: QuestionCount[] = [5, 8, 10];
+const questionCategories = QUESTION_CATEGORY_FILTERS;
 const FINAL_RESULT_HOLD_MS = 2600;
 
 function initialRoomCode() {
@@ -169,6 +172,11 @@ export default function App() {
     socket.emit("room:setQuestionCount", { roomCode: room.code, questionCount });
   }
 
+  function setQuestionCategory(questionCategory: QuestionCategoryFilter) {
+    if (!room) return;
+    socket.emit("room:setQuestionCategory", { roomCode: room.code, questionCategory });
+  }
+
   function startGame() {
     if (!room) return;
     socket.emit("game:start", { roomCode: room.code });
@@ -218,7 +226,7 @@ export default function App() {
   }
 
   return (
-    <main className="app-shell">
+    <main className={screen === "living-room" ? "app-shell living-room-shell" : "app-shell"}>
       <section className="topbar">
         <div>
           <p className="eyebrow">遠程朋友對戰</p>
@@ -298,6 +306,22 @@ export default function App() {
               </div>
             </div>
 
+            <div className="field">
+              <label>題目分類</label>
+              <div className="segmented category-segmented">
+                {questionCategories.map((category) => (
+                  <button
+                    key={category}
+                    className={room.questionCategory === category ? "selected" : ""}
+                    disabled={!isHost}
+                    onClick={() => setQuestionCategory(category)}
+                  >
+                    {category}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <button className="primary" onClick={startGame} disabled={!isHost || room.players.length < 2}>
               開始遊戲
             </button>
@@ -311,12 +335,14 @@ export default function App() {
           playerId={playerId}
           isHost={isHost}
           shareLink={shareLink}
+          televisionProjection={room.televisionProjection ?? null}
           nearbySeatIndex={nearbySeatIndex}
           onNearbySeatChange={setNearbySeatIndex}
           onPose={sendPose}
           onSit={sitPlayer}
           onStand={standPlayer}
           onSetQuestionCount={setQuestionCount}
+          onSetQuestionCategory={setQuestionCategory}
           onStart={startGame}
           onCopyLink={copyLink}
         />
@@ -344,7 +370,9 @@ export default function App() {
             results={results}
             onSubmitAnswer={submitAnswer}
           />
-          <p className="muted stage-next-hint">{results.isFinalQuestion ? "即將公布最終排名" : "下一題會自動開始"}</p>
+          <p className="muted stage-next-hint">
+            {results.isFinalQuestion ? "即將回到大廳，電視會公布排名" : "下一題會自動開始"}
+          </p>
         </section>
       ) : null}
 

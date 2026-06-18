@@ -16,6 +16,7 @@ const baseRoom: PublicRoom = {
   status: "lobby",
   lobbyMode: "living-room",
   questionCount: 5,
+  questionCategory: "全部",
   questionDurationMs: 15000,
   currentQuestionIndex: 0,
   totalQuestions: 5,
@@ -78,6 +79,7 @@ function renderLobby(room: PublicRoom = baseRoom, overrides: Partial<ComponentPr
       onSit={noop}
       onStand={noop}
       onSetQuestionCount={noop}
+      onSetQuestionCategory={noop}
       onStart={noop}
       onCopyLink={noop}
       {...overrides}
@@ -105,6 +107,7 @@ describe("LivingRoomLobby", () => {
   it("shows seating progress, camera hint, and player readiness states", () => {
     renderLobby();
 
+    expect(screen.getByText("明亮科技休息室")).toBeInTheDocument();
     expect(screen.getByText("1 / 2 已就座")).toBeInTheDocument();
     expect(screen.getByText("拖曳右側轉鏡頭")).toBeInTheDocument();
 
@@ -118,11 +121,45 @@ describe("LivingRoomLobby", () => {
     expect(within(playerList as HTMLElement).getByText("離線")).toBeInTheDocument();
   });
 
+  it("lets players collapse and reopen the side information panel", () => {
+    renderLobby();
+
+    const sidePanel = document.querySelector(".lobby-hud-side");
+    expect(sidePanel).not.toBeNull();
+    expect(sidePanel).toHaveAttribute("data-collapsed", "false");
+    expect(sidePanel).toHaveAttribute("aria-hidden", "false");
+
+    const collapseButton = screen.getByRole("button", { name: "收起資訊面板" });
+    expect(collapseButton).toHaveAttribute("aria-expanded", "true");
+
+    fireEvent.click(collapseButton);
+    expect(sidePanel).toHaveAttribute("data-collapsed", "true");
+    expect(sidePanel).toHaveAttribute("aria-hidden", "true");
+
+    const openButton = screen.getByRole("button", { name: "打開資訊面板" });
+    expect(openButton).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(openButton);
+    expect(sidePanel).toHaveAttribute("data-collapsed", "false");
+    expect(sidePanel).toHaveAttribute("aria-hidden", "false");
+  });
+
   it("keeps the host start button disabled until all connected players are seated", () => {
     renderLobby();
 
     expect(screen.getByRole("button", { name: "開始遊戲" })).toBeDisabled();
     expect(screen.getByText("還需要坐下：朋友一")).toBeInTheDocument();
+  });
+
+  it("lets the host choose a question category from the living room panel", () => {
+    const onSetQuestionCategory = vi.fn();
+    renderLobby({ ...baseRoom, questionCategory: "科學" }, { onSetQuestionCategory });
+
+    expect(screen.getByText("題目分類")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "科學" })).toHaveClass("selected");
+
+    fireEvent.click(screen.getByRole("button", { name: "文學" }));
+    expect(onSetQuestionCategory).toHaveBeenCalledWith("文學");
   });
 
   it("truncates compact lobby player labels before they can crowd mobile rows", () => {
@@ -179,18 +216,44 @@ describe("LivingRoomLobby", () => {
     expect(onSit).toHaveBeenCalledWith(2);
   });
 
-  it("uses translucent night-lounge HUD panels without hiding controls", () => {
+  it("uses translucent light-lounge HUD panels without hiding controls", () => {
     const css = normalizeCss(readFileSync("src/client/styles.css", "utf8"));
 
     expectCssRule(css, ".lobby-hud", [
-      "background: rgba(7, 14, 27, 0.68);",
-      "border: 1px solid rgba(125, 211, 252, 0.28);",
-      "box-shadow: 0 18px 42px rgba(2, 6, 23, 0.28);"
+      "background: rgba(248, 252, 255, 0.78);",
+      "border: 1px solid rgba(56, 189, 248, 0.32);",
+      "box-shadow: 0 18px 42px rgba(71, 85, 105, 0.18);"
     ]);
-    expectCssRule(css, ".lobby-hud .eyebrow", ["color: #8ee8ff;"]);
+    expectCssRule(css, ".lobby-hud .eyebrow", ["color: #0f86a8;"]);
     expectCssRule(css, ".ready-badge", [
-      "background: rgba(15, 23, 42, 0.78);",
-      "color: #d8f6ff;"
+      "background: rgba(255, 255, 255, 0.82);",
+      "color: #24455a;"
+    ]);
+    expectCssRule(css, ".lobby-panel-toggle", [
+      "position: absolute;",
+      "right: 16px;",
+      "bottom: 16px;",
+      "z-index: 3;"
+    ]);
+    expectCssRule(css, '.lobby-hud-side[data-collapsed="true"]', ["display: none;"]);
+  });
+
+  it("uses an immersive light shell for the living-room screen", () => {
+    const appSource = readFileSync("src/client/App.tsx", "utf8");
+    const css = normalizeCss(readFileSync("src/client/styles.css", "utf8"));
+
+    expect(appSource).toContain('screen === "living-room" ? "app-shell living-room-shell" : "app-shell"');
+    expectCssRule(css, ".app-shell.living-room-shell", [
+      "width: 100vw;",
+      "min-height: 100svh;",
+      "padding: 0;"
+    ]);
+    expectCssRule(css, ".living-room-shell .topbar", ["display: none;"]);
+    expectCssRule(css, ".living-room-shell .living-room-lobby", [
+      "min-height: 100svh;",
+      "border: 0;",
+      "border-radius: 0;",
+      "background: #eaf3fb;"
     ]);
   });
 
@@ -231,6 +294,11 @@ describe("LivingRoomLobby", () => {
       "bottom: 10px;",
       "justify-content: flex-end;",
       "padding: 10px;"
+    ]);
+    expectCssRule(mobileCss, ".lobby-panel-toggle", [
+      "right: 10px;",
+      "bottom: 82px;",
+      "min-width: 76px;"
     ]);
   });
 });

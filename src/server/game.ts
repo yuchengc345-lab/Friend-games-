@@ -1,5 +1,6 @@
 import { QUESTION_BANK, toPublicQuestion } from "../shared/questions.js";
 import { calculateQuestionScore } from "../shared/scoring.js";
+import { QUESTION_CATEGORY_FILTERS } from "../shared/types.js";
 import type {
   ActiveQuestionPayload,
   FinishedPayload,
@@ -8,12 +9,14 @@ import type {
   PlayerPose,
   PublicRoom,
   Question,
+  QuestionCategoryFilter,
   QuestionCount,
   RankingEntry,
   ResultsPayload,
   RoundPlayerResult,
   SeatState,
-  SubmittedAnswer
+  SubmittedAnswer,
+  TelevisionProjection
 } from "../shared/types.js";
 
 interface GameStoreOptions {
@@ -29,6 +32,7 @@ interface InternalRoom {
   lobbyMode: LobbyMode;
   seats: SeatState[];
   questionCount: QuestionCount;
+  questionCategory: QuestionCategoryFilter;
   questionDurationMs: number;
   questions: Question[];
   currentQuestionIndex: number;
@@ -36,6 +40,7 @@ interface InternalRoom {
   answers: Map<string, SubmittedAnswer>;
   correctStreaks: Map<string, number>;
   lastRoundScores: RoundPlayerResult[];
+  televisionProjection: TelevisionProjection | null;
 }
 
 interface ActiveQuestionWithAnswer extends ActiveQuestionPayload {
@@ -45,12 +50,20 @@ interface ActiveQuestionWithAnswer extends ActiveQuestionPayload {
 const DEFAULT_QUESTION_COUNT: QuestionCount = 8;
 const DEFAULT_QUESTION_DURATION_MS = 10000;
 const MAX_PLAYERS = 4;
+const LOBBY_ROOM_SCALE = 3;
+const LOBBY_ROOM_BOUNDS = {
+  minX: -12.6,
+  maxX: 12.6,
+  minZ: -7.2,
+  maxZ: 7.8
+};
 const AVATAR_COLORS = ["#2f6fed", "#f06a3a", "#21a67a", "#a855f7"];
+const MIDDLE_SOFA_SPAWN_POSE: PlayerPose = { x: 0, z: -3.75, rotation: 0 };
 const SPAWN_POSES: PlayerPose[] = [
-  { x: -2.2, z: 1.7, rotation: 0 },
-  { x: -0.7, z: 1.7, rotation: 0 },
-  { x: 0.7, z: 1.7, rotation: 0 },
-  { x: 2.2, z: 1.7, rotation: 0 }
+  MIDDLE_SOFA_SPAWN_POSE,
+  MIDDLE_SOFA_SPAWN_POSE,
+  MIDDLE_SOFA_SPAWN_POSE,
+  MIDDLE_SOFA_SPAWN_POSE
 ];
 
 export class GameStore {
@@ -75,13 +88,15 @@ export class GameStore {
       lobbyMode: "living-room",
       seats: this.createSeats(),
       questionCount: DEFAULT_QUESTION_COUNT,
+      questionCategory: "全部",
       questionDurationMs: DEFAULT_QUESTION_DURATION_MS,
       questions: [],
       currentQuestionIndex: -1,
       roundStartedAt: 0,
       answers: new Map(),
       correctStreaks: new Map(),
-      lastRoundScores: []
+      lastRoundScores: [],
+      televisionProjection: null
     };
 
     this.rooms.set(room.code, room);
@@ -119,6 +134,24 @@ export class GameStore {
     return this.toPublicRoom(room);
   }
 
+  setQuestionCategory(
+    roomCode: string,
+    socketId: string,
+    questionCategory: QuestionCategoryFilter
+  ): PublicRoom {
+    const room = this.requireRoom(roomCode);
+    this.requireHost(room, socketId);
+    if (room.status !== "lobby") {
+      throw new Error("遊戲開始後不能更改分類");
+    }
+    if (!QUESTION_CATEGORY_FILTERS.includes(questionCategory)) {
+      throw new Error("題目分類不正確");
+    }
+
+    room.questionCategory = questionCategory;
+    return this.toPublicRoom(room);
+  }
+
   startGame(roomCode: string, socketId: string): ActiveQuestionWithAnswer {
     const room = this.requireRoom(roomCode);
     this.requireHost(room, socketId);
@@ -153,8 +186,8 @@ export class GameStore {
     }
 
     player.pose = {
-      x: this.clamp(pose.x, -4.2, 4.2),
-      z: this.clamp(pose.z, -2.4, 2.6),
+      x: this.clamp(pose.x, LOBBY_ROOM_BOUNDS.minX, LOBBY_ROOM_BOUNDS.maxX),
+      z: this.clamp(pose.z, LOBBY_ROOM_BOUNDS.minZ, LOBBY_ROOM_BOUNDS.maxZ),
       rotation: Number.isFinite(pose.rotation) ? pose.rotation : player.pose.rotation
     };
     return this.toPublicRoom(room);
@@ -203,6 +236,25 @@ export class GameStore {
     return this.toPublicRoom(room);
   }
 
+  returnFinishedGameToLivingRoomWithProjection(
+    roomCode: string,
+    rankings: RankingEntry[],
+    expiresAt: number
+  ): PublicRoom {
+    const room = this.requireRoom(roomCode);
+    if (room.status !== "finished") {
+      throw new Error("遊戲結束後才能回到客廳");
+    }
+
+    this.resetRoomToLivingRoom(room);
+    room.televisionProjection = {
+      mode: "rankings",
+      rankings: rankings.map((entry) => ({ ...entry })),
+      expiresAt
+    };
+    return this.toPublicRoom(room);
+  }
+
   restartGame(roomCode: string, socketId: string): PublicRoom {
     return this.returnToLobby(roomCode, socketId);
   }
@@ -212,7 +264,15 @@ export class GameStore {
       player.score = 0;
     }
 
-    room.questions = this.shuffleQuestions(this.questionBank).slice(0, room.questionCount);
+    const availableQuestions =
+      room.questionCategory === "全部"
+        ? this.questionBank
+        : this.questionBank.filter((question) => question.category === room.questionCategory);
+    if (availableQuestions.length < room.questionCount) {
+      throw new Error("此分類題目不足");
+    }
+
+    room.questions = this.shuffleQuestions(availableQuestions).slice(0, room.questionCount);
     room.currentQuestionIndex = 0;
     room.status = "question";
     room.lobbyMode = "quiz";
@@ -220,6 +280,7 @@ export class GameStore {
     room.answers.clear();
     room.correctStreaks.clear();
     room.lastRoundScores = [];
+    room.televisionProjection = null;
     return this.toActiveQuestion(room);
   }
 
@@ -446,10 +507,12 @@ export class GameStore {
       players: Array.from(room.players.values()),
       seats: room.seats,
       questionCount: room.questionCount,
+      questionCategory: room.questionCategory,
       questionDurationMs: room.questionDurationMs,
       currentQuestionIndex: room.currentQuestionIndex,
       totalQuestions: room.questions.length || room.questionCount,
-      rankings: this.getRankings(room)
+      rankings: this.getRankings(room),
+      televisionProjection: room.televisionProjection
     };
   }
 
@@ -493,6 +556,7 @@ export class GameStore {
     room.answers.clear();
     room.correctStreaks.clear();
     room.lastRoundScores = [];
+    room.televisionProjection = null;
     room.seats = this.createSeats();
     let connectedIndex = 0;
     for (const player of room.players.values()) {
@@ -506,8 +570,8 @@ export class GameStore {
 
   private poseForSeat(seatIndex: number): PlayerPose {
     return {
-      x: -2.25 + seatIndex * 1.5,
-      z: -1.25,
+      x: -6.75 + seatIndex * 4.5,
+      z: -3.75,
       rotation: Math.PI
     };
   }

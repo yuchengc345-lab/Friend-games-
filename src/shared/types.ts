@@ -1,7 +1,10 @@
 export type RoomStatus = "lobby" | "question" | "results" | "finished";
 export type QuestionCount = 5 | 8 | 10;
 export type LobbyMode = "living-room" | "quiz" | "finished";
-export type QuestionCategory = "文學" | "地理" | "生活" | "科學" | "生物" | "歷史" | "藝術" | "常識";
+export const QUESTION_CATEGORY_OPTIONS = ["文學", "地理", "生活", "科學", "生物", "歷史", "藝術", "常識"] as const;
+export const QUESTION_CATEGORY_FILTERS = ["全部", ...QUESTION_CATEGORY_OPTIONS] as const;
+export type QuestionCategory = typeof QUESTION_CATEGORY_OPTIONS[number];
+export type QuestionCategoryFilter = typeof QUESTION_CATEGORY_FILTERS[number];
 
 export interface PlayerPose {
   x: number;
@@ -64,6 +67,12 @@ export interface RankingEntry {
   connected: boolean;
 }
 
+export interface TelevisionProjection {
+  mode: "rankings";
+  rankings: RankingEntry[];
+  expiresAt: number;
+}
+
 export interface PublicRoom {
   code: string;
   hostId: string;
@@ -72,10 +81,12 @@ export interface PublicRoom {
   players: Player[];
   seats: SeatState[];
   questionCount: QuestionCount;
+  questionCategory: QuestionCategoryFilter;
   questionDurationMs: number;
   currentQuestionIndex: number;
   totalQuestions: number;
   rankings: RankingEntry[];
+  televisionProjection?: TelevisionProjection | null;
 }
 
 export interface ActiveQuestionPayload {
@@ -111,6 +122,11 @@ export interface JoinRoomPayload {
 export interface SetQuestionCountPayload {
   roomCode: string;
   questionCount: QuestionCount;
+}
+
+export interface SetQuestionCategoryPayload {
+  roomCode: string;
+  questionCategory: QuestionCategoryFilter;
 }
 
 export interface StartGamePayload {

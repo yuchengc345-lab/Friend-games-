@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import type { Player, PlayerPose, PublicRoom } from "../../shared/types";
+import type { Player, PlayerPose, PublicRoom, TelevisionProjection } from "../../shared/types";
 import { distance2d, SEAT_TRANSFORMS, clampPose } from "./lobbyTypes";
 import { joystickInput, movementFromKeys, normalizeMovement, wrapAngle } from "./controls";
 
 interface LivingRoomSceneProps {
   room: PublicRoom;
   playerId: string | null;
+  televisionProjection?: TelevisionProjection | null;
   onPose: (pose: PlayerPose) => void;
   onNearbySeatChange: (seatIndex: number | null) => void;
 }
@@ -21,25 +22,42 @@ interface SeatMarkerObjects {
   mesh: THREE.Mesh;
 }
 
-const MOVE_SPEED = 2.25;
-const CAMERA_DISTANCE = 5.2;
-const CAMERA_HEIGHT = 3.2;
+interface BuiltRoom {
+  group: THREE.Group;
+  tvScreen: THREE.Mesh;
+}
+
+const MOVE_SPEED = 4.5;
 const POSE_SEND_INTERVAL_MS = 90;
 const JOYSTICK_RADIUS = 58;
 const JOYSTICK_TOUCH_RADIUS = 78;
+const LOUNGE_ROOM_SCALE = 3;
+const LOUNGE_WIDTH = 9.5 * LOUNGE_ROOM_SCALE;
+const LOUNGE_DEPTH = 6.2 * LOUNGE_ROOM_SCALE;
+const LOUNGE_HALF_WIDTH = LOUNGE_WIDTH / 2;
+const LOUNGE_HALF_DEPTH = LOUNGE_DEPTH / 2;
+const LOUNGE_WALL_HEIGHT = 3.1 * LOUNGE_ROOM_SCALE;
+const LOUNGE_WALL_CENTER_Y = LOUNGE_WALL_HEIGHT / 2;
+
+export const FIRST_PERSON_CAMERA_SETTINGS = {
+  height: 1.35,
+  lookDistance: 3.4,
+  minPitch: -1.25,
+  maxPitch: 1.25
+} as const;
 
 export const NIGHT_TECH_LOUNGE_PALETTE = {
-  background: "#050b16",
-  floor: "#0f172a",
-  floorTrim: "#1e3a5f",
-  primaryNeon: "#22d3ee",
-  secondaryNeon: "#d946ef",
-  sofa: "#263b63",
-  sofaTrim: "#5b7fb8",
-  display: "#020617",
-  glass: "#7dd3fc",
-  skylineNear: "#13233c",
-  skylineFar: "#0b1220"
+  background: "#eaf3fb",
+  floor: "#d9e4ed",
+  floorTrim: "#b8d8ea",
+  primaryNeon: "#38bdf8",
+  secondaryNeon: "#a78bfa",
+  sofa: "#c8d8e8",
+  sofaTrim: "#edf6ff",
+  display: "#f7fbff",
+  glass: "#bae6fd",
+  skylineNear: "#cfdde8",
+  skylineFar: "#e7eef5"
 } as const;
 
 export const NIGHT_TECH_LOUNGE_OBJECT_NAMES = {
@@ -52,10 +70,24 @@ export const NIGHT_TECH_LOUNGE_OBJECT_NAMES = {
   seatMarkers: "integrated-seat-markers"
 } as const;
 
-export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatChange }: LivingRoomSceneProps) {
+export const WALLPAPER_TEXTURE_PATHS = {
+  front: "/lounge-wallpapers/wallpaper-front.jpg",
+  back: "/lounge-wallpapers/wallpaper-back.jpg",
+  left: "/lounge-wallpapers/wallpaper-left.jpg",
+  right: "/lounge-wallpapers/wallpaper-right.jpg"
+} as const;
+
+export default function LivingRoomScene({
+  room,
+  playerId,
+  televisionProjection = null,
+  onPose,
+  onNearbySeatChange
+}: LivingRoomSceneProps) {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const roomRef = useRef(room);
   const playerIdRef = useRef(playerId);
+  const televisionProjectionRef = useRef<TelevisionProjection | null>(televisionProjection);
   const onPoseRef = useRef(onPose);
   const onNearbySeatChangeRef = useRef(onNearbySeatChange);
   const [renderError, setRenderError] = useState(false);
@@ -67,6 +99,10 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
   useEffect(() => {
     playerIdRef.current = playerId;
   }, [playerId]);
+
+  useEffect(() => {
+    televisionProjectionRef.current = televisionProjection;
+  }, [televisionProjection]);
 
   useEffect(() => {
     onPoseRef.current = onPose;
@@ -94,23 +130,34 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
     renderer.shadowMap.enabled = true;
     mount.appendChild(renderer.domElement);
 
-    const ambient = new THREE.HemisphereLight("#9bdcff", "#030712", 1.25);
+    const ambient = new THREE.HemisphereLight("#ffffff", "#c9d9e6", 1.35);
     scene.add(ambient);
-    const key = new THREE.DirectionalLight("#dff7ff", 2.0);
+    const key = new THREE.DirectionalLight("#ffffff", 1.75);
     key.position.set(2.2, 5.2, 3.6);
     key.castShadow = true;
     scene.add(key);
-    const rim = new THREE.PointLight(NIGHT_TECH_LOUNGE_PALETTE.primaryNeon, 1.4, 7);
+    const rim = new THREE.PointLight(NIGHT_TECH_LOUNGE_PALETTE.primaryNeon, 0.75, 7);
     rim.position.set(0, 2.5, 2.1);
     scene.add(rim);
 
-    const roomGroup = buildRoom(scene);
+    const builtRoom = buildRoom(scene);
+    const roomGroup = builtRoom.group;
+    const tvScreen = builtRoom.tvScreen;
+    const surveillanceCamera = createSurveillanceCamera();
+    const surveillanceTarget = new THREE.WebGLRenderTarget(1024, 576, {
+      depthBuffer: true,
+      stencilBuffer: false
+    });
+    const surveillanceMaterial = new THREE.MeshBasicMaterial({ map: surveillanceTarget.texture });
+    const rankingMaterial = new THREE.MeshBasicMaterial({ color: "#f8fbff" });
+    let rankingTexture: THREE.CanvasTexture | null = null;
+    let rankingProjectionKey = "";
 
     const avatars = new Map<string, AvatarObjects>();
     const seatMarkers = createSeatMarkers(scene);
     const keys = new Set<string>();
     const joystickElement = mount.querySelector<HTMLDivElement>(".joystick-hint");
-    const drag = { active: false, lastX: 0, cameraYaw: 0 };
+    const drag = { active: false, lastX: 0, lastY: 0, cameraYaw: 0, cameraPitch: 0 };
     const joystick = { active: false, id: -1, centerX: 0, centerY: 0, input: { forward: 0, right: 0 } };
     let lastTime = performance.now();
     let lastPoseSent = 0;
@@ -141,6 +188,7 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
       } else {
         drag.active = true;
         drag.lastX = event.clientX;
+        drag.lastY = event.clientY;
       }
       renderer.domElement.setPointerCapture(event.pointerId);
     }
@@ -158,8 +206,11 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
       }
       if (drag.active) {
         const dx = event.clientX - drag.lastX;
+        const dy = event.clientY - drag.lastY;
         drag.lastX = event.clientX;
+        drag.lastY = event.clientY;
         drag.cameraYaw = wrapAngle(drag.cameraYaw - dx * 0.008);
+        drag.cameraPitch = clampPitch(drag.cameraPitch - dy * 0.006);
       }
     }
 
@@ -227,11 +278,35 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
           onNearbySeatChangeRef.current(nearbySeat);
         }
         nearbySeatForMarkers = currentNearbySeat;
-        updateCamera(camera, me.pose, drag.cameraYaw);
+        updateCamera(camera, me.pose, drag.cameraYaw, drag.cameraPitch);
       }
       updateSeatMarkers(seatMarkers, currentRoom, nearbySeatForMarkers);
 
+      const projection = televisionProjectionRef.current;
+      if (projection?.mode === "rankings" && projection.expiresAt > Date.now()) {
+        const nextProjectionKey = `${projection.expiresAt}:${projection.rankings
+          .map((entry) => `${entry.playerId}:${entry.score}`)
+          .join("|")}`;
+        if (nextProjectionKey !== rankingProjectionKey) {
+          rankingTexture?.dispose();
+          rankingTexture = renderRankingProjectionTexture(projection);
+          rankingMaterial.map = rankingTexture;
+          rankingMaterial.needsUpdate = true;
+          rankingProjectionKey = nextProjectionKey;
+        }
+        if (tvScreen.material !== rankingMaterial) {
+          tvScreen.material = rankingMaterial;
+        }
+      } else {
+        renderSurveillanceFeed(renderer, scene, tvScreen, surveillanceCamera, surveillanceTarget);
+        if (tvScreen.material !== surveillanceMaterial) {
+          tvScreen.material = surveillanceMaterial;
+        }
+      }
+
+      setLocalAvatarVisibility(avatars, playerIdRef.current, false);
       renderer.render(scene, camera);
+      setLocalAvatarVisibility(avatars, playerIdRef.current, true);
       animationFrame = requestAnimationFrame(animate);
     }
 
@@ -248,6 +323,14 @@ export default function LivingRoomScene({ room, playerId, onPose, onNearbySeatCh
       renderer.domElement.removeEventListener("pointercancel", pointerUp);
       scene.remove(roomGroup);
       disposeGroup(roomGroup);
+      surveillanceTarget.dispose();
+      if (tvScreen.material !== surveillanceMaterial) {
+        surveillanceMaterial.dispose();
+      }
+      if (tvScreen.material !== rankingMaterial) {
+        rankingTexture?.dispose();
+        rankingMaterial.dispose();
+      }
       for (const avatar of avatars.values()) {
         disposeGroup(avatar.group);
       }
@@ -298,33 +381,80 @@ interface LoungeMaterials {
   skylineFar: THREE.Material;
 }
 
+interface WallpaperWall {
+  texturePath: string;
+  position: [number, number, number];
+  rotationY: number;
+  size: [number, number];
+}
+
+interface WallSurface {
+  position: [number, number, number];
+  rotationY: number;
+  size: [number, number];
+}
+
+const WALLPAPER_WALLS: WallpaperWall[] = [
+  {
+    texturePath: WALLPAPER_TEXTURE_PATHS.front,
+    position: [0, LOUNGE_WALL_CENTER_Y, LOUNGE_HALF_DEPTH + 0.06],
+    rotationY: Math.PI,
+    size: [LOUNGE_WIDTH, LOUNGE_WALL_HEIGHT]
+  },
+  {
+    texturePath: WALLPAPER_TEXTURE_PATHS.back,
+    position: [0, LOUNGE_WALL_CENTER_Y, -LOUNGE_HALF_DEPTH - 0.06],
+    rotationY: 0,
+    size: [LOUNGE_WIDTH, LOUNGE_WALL_HEIGHT]
+  },
+  {
+    texturePath: WALLPAPER_TEXTURE_PATHS.left,
+    position: [-LOUNGE_HALF_WIDTH - 0.06, LOUNGE_WALL_CENTER_Y, 0],
+    rotationY: Math.PI / 2,
+    size: [LOUNGE_DEPTH, LOUNGE_WALL_HEIGHT]
+  },
+  {
+    texturePath: WALLPAPER_TEXTURE_PATHS.right,
+    position: [LOUNGE_HALF_WIDTH + 0.06, LOUNGE_WALL_CENTER_Y, 0],
+    rotationY: -Math.PI / 2,
+    size: [LOUNGE_DEPTH, LOUNGE_WALL_HEIGHT]
+  }
+];
+
+const WALLPAPER_INTEGRATION_SURFACES: WallSurface[] = [
+  { position: [0, LOUNGE_WALL_CENTER_Y, LOUNGE_HALF_DEPTH + 0.02], rotationY: Math.PI, size: [LOUNGE_WIDTH, LOUNGE_WALL_HEIGHT] },
+  { position: [0, LOUNGE_WALL_CENTER_Y, -LOUNGE_HALF_DEPTH - 0.02], rotationY: 0, size: [LOUNGE_WIDTH, LOUNGE_WALL_HEIGHT] },
+  { position: [-LOUNGE_HALF_WIDTH - 0.02, LOUNGE_WALL_CENTER_Y, 0], rotationY: Math.PI / 2, size: [LOUNGE_DEPTH, LOUNGE_WALL_HEIGHT] },
+  { position: [LOUNGE_HALF_WIDTH + 0.02, LOUNGE_WALL_CENTER_Y, 0], rotationY: -Math.PI / 2, size: [LOUNGE_DEPTH, LOUNGE_WALL_HEIGHT] }
+];
+
 function createLoungeMaterials(): LoungeMaterials {
   const palette = NIGHT_TECH_LOUNGE_PALETTE;
   return {
     floor: new THREE.MeshStandardMaterial({
       color: palette.floor,
-      roughness: 0.38,
-      metalness: 0.18
+      roughness: 0.55,
+      metalness: 0.06
     }),
     floorTrim: new THREE.MeshStandardMaterial({
       color: palette.floorTrim,
       emissive: palette.primaryNeon,
-      emissiveIntensity: 0.65,
-      roughness: 0.3
+      emissiveIntensity: 0.25,
+      roughness: 0.36
     }),
     glass: new THREE.MeshPhysicalMaterial({
       color: palette.glass,
       metalness: 0,
-      opacity: 0.2,
-      roughness: 0.04,
+      opacity: 0.24,
+      roughness: 0.08,
       side: THREE.DoubleSide,
       transparent: true,
-      transmission: 0.42
+      transmission: 0.32
     }),
     frame: new THREE.MeshStandardMaterial({
-      color: "#1e293b",
-      roughness: 0.32,
-      metalness: 0.35
+      color: "#d8e5ef",
+      roughness: 0.4,
+      metalness: 0.18
     }),
     sofa: new THREE.MeshStandardMaterial({
       color: palette.sofa,
@@ -338,26 +468,26 @@ function createLoungeMaterials(): LoungeMaterials {
     }),
     display: new THREE.MeshStandardMaterial({
       color: palette.display,
-      emissive: "#0f172a",
-      emissiveIntensity: 0.6,
-      roughness: 0.35
+      emissive: "#dceefa",
+      emissiveIntensity: 0.25,
+      roughness: 0.42
     }),
     neon: new THREE.MeshStandardMaterial({
       color: palette.primaryNeon,
       emissive: palette.primaryNeon,
-      emissiveIntensity: 1.8,
+      emissiveIntensity: 0.95,
       roughness: 0.25
     }),
     neonPink: new THREE.MeshStandardMaterial({
       color: palette.secondaryNeon,
       emissive: palette.secondaryNeon,
-      emissiveIntensity: 1.05,
+      emissiveIntensity: 0.65,
       roughness: 0.28
     }),
     skylineNear: new THREE.MeshStandardMaterial({
       color: palette.skylineNear,
-      emissive: "#07111f",
-      emissiveIntensity: 0.25,
+      emissive: "#d7e6f0",
+      emissiveIntensity: 0.12,
       roughness: 0.72
     }),
     skylineFar: new THREE.MeshStandardMaterial({
@@ -367,26 +497,28 @@ function createLoungeMaterials(): LoungeMaterials {
   };
 }
 
-function buildRoom(scene: THREE.Scene) {
+function buildRoom(scene: THREE.Scene): BuiltRoom {
   const roomGroup = new THREE.Group();
   roomGroup.name = NIGHT_TECH_LOUNGE_OBJECT_NAMES.root;
   scene.add(roomGroup);
 
   const materials = createLoungeMaterials();
 
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.12, 6.2), materials.floor);
+  const floor = new THREE.Mesh(new THREE.BoxGeometry(LOUNGE_WIDTH, 0.12, LOUNGE_DEPTH), materials.floor);
   floor.position.set(0, -0.06, 0);
   floor.receiveShadow = true;
   roomGroup.add(floor);
 
   addOutdoorScenery(roomGroup, materials);
+  addWallpaperWalls(roomGroup);
+  addWallpaperIntegrationLayer(roomGroup, materials);
   addGlassShell(roomGroup, materials);
   addFloorLightGuides(roomGroup, materials);
   addRug(roomGroup, materials.floorTrim);
   addCompetitionSofas(roomGroup, materials);
-  addQuizDisplayWall(roomGroup, materials);
+  const tvScreen = addQuizDisplayWall(roomGroup, materials);
 
-  return roomGroup;
+  return { group: roomGroup, tvScreen };
 }
 
 function addOutdoorScenery(target: THREE.Object3D, materials: LoungeMaterials) {
@@ -395,7 +527,7 @@ function addOutdoorScenery(target: THREE.Object3D, materials: LoungeMaterials) {
   target.add(group);
 
   const horizon = new THREE.Mesh(new THREE.BoxGeometry(12, 0.08, 0.08), materials.neon);
-  horizon.position.set(0, 1.05, -4.6);
+  horizon.position.set(0, 1.05, -LOUNGE_HALF_DEPTH - 1.5);
   group.add(horizon);
 
   for (let i = 0; i < 18; i += 1) {
@@ -403,16 +535,97 @@ function addOutdoorScenery(target: THREE.Object3D, materials: LoungeMaterials) {
     const width = 0.28 + (i % 3) * 0.08;
     const material = i % 2 === 0 ? materials.skylineNear : materials.skylineFar;
     const block = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.26), material);
-    block.position.set(-4.4 + i * 0.52, height / 2, -4.16);
+    block.position.set((-4.4 + i * 0.52) * LOUNGE_ROOM_SCALE, height / 2, -LOUNGE_HALF_DEPTH - 0.72);
     group.add(block);
   }
 }
 
 function addRug(target: THREE.Object3D, material: THREE.Material) {
-  const rug = new THREE.Mesh(new THREE.BoxGeometry(5.7, 0.035, 1.65), material);
-  rug.position.set(0, 0.01, 0.6);
+  const rug = new THREE.Mesh(new THREE.BoxGeometry(5.7 * LOUNGE_ROOM_SCALE, 0.035, 1.65 * LOUNGE_ROOM_SCALE), material);
+  rug.position.set(0, 0.01, 0.6 * LOUNGE_ROOM_SCALE);
   rug.receiveShadow = true;
   target.add(rug);
+}
+
+function addWallpaperWalls(target: THREE.Object3D) {
+  const group = new THREE.Group();
+  group.name = "user-wallpaper-walls";
+  target.add(group);
+
+  const loader = new THREE.TextureLoader();
+  for (const wall of WALLPAPER_WALLS) {
+    const texture = loader.load(wall.texturePath);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
+
+    const material = new THREE.MeshBasicMaterial({
+      color: "#ffffff",
+      map: texture,
+      side: THREE.DoubleSide
+    });
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(wall.size[0], wall.size[1]), material);
+    mesh.position.set(...wall.position);
+    mesh.rotation.y = wall.rotationY;
+    group.add(mesh);
+  }
+}
+
+function addWallpaperIntegrationLayer(target: THREE.Object3D, materials: LoungeMaterials) {
+  const group = new THREE.Group();
+  group.name = "wallpaper-integration-layer";
+  target.add(group);
+
+  const tintMaterial = new THREE.MeshBasicMaterial({
+    color: "#f6fbff",
+    opacity: 0.24,
+    side: THREE.DoubleSide,
+    transparent: true
+  });
+
+  for (const surface of WALLPAPER_INTEGRATION_SURFACES) {
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(surface.size[0], surface.size[1]), tintMaterial);
+    mesh.position.set(...surface.position);
+    mesh.rotation.y = surface.rotationY;
+    group.add(mesh);
+  }
+
+  addWallFrame(group, materials);
+}
+
+function addWallFrame(group: THREE.Group, materials: LoungeMaterials) {
+  const columnGeometry = new THREE.BoxGeometry(0.09, LOUNGE_WALL_HEIGHT, 0.09);
+  for (const [x, z] of [
+    [-LOUNGE_HALF_WIDTH + 0.08, -LOUNGE_HALF_DEPTH + 0.08],
+    [LOUNGE_HALF_WIDTH - 0.08, -LOUNGE_HALF_DEPTH + 0.08],
+    [-LOUNGE_HALF_WIDTH + 0.08, LOUNGE_HALF_DEPTH - 0.08],
+    [LOUNGE_HALF_WIDTH - 0.08, LOUNGE_HALF_DEPTH - 0.08],
+    [-2.4 * LOUNGE_ROOM_SCALE, LOUNGE_HALF_DEPTH - 0.08],
+    [2.4 * LOUNGE_ROOM_SCALE, LOUNGE_HALF_DEPTH - 0.08]
+  ]) {
+    const column = new THREE.Mesh(columnGeometry, materials.frame);
+    column.position.set(x, LOUNGE_WALL_CENTER_Y, z);
+    group.add(column);
+  }
+
+  for (const z of [-LOUNGE_HALF_DEPTH, LOUNGE_HALF_DEPTH]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(LOUNGE_WIDTH - 0.15, 0.08, 0.08), materials.frame);
+    rail.position.set(0, LOUNGE_WALL_HEIGHT - 0.02, z);
+    group.add(rail);
+
+    const glow = new THREE.Mesh(new THREE.BoxGeometry(LOUNGE_WIDTH - 1.1, 0.035, 0.035), materials.neon);
+    glow.position.set(0, LOUNGE_WALL_HEIGHT - 0.72, z + (z > 0 ? -0.05 : 0.05));
+    group.add(glow);
+  }
+
+  for (const x of [-LOUNGE_HALF_WIDTH, LOUNGE_HALF_WIDTH]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, LOUNGE_DEPTH - 0.15), materials.frame);
+    rail.position.set(x, LOUNGE_WALL_HEIGHT - 0.02, 0);
+    group.add(rail);
+
+    const glow = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.035, LOUNGE_DEPTH - 1.1), materials.neonPink);
+    glow.position.set(x + (x > 0 ? -0.05 : 0.05), LOUNGE_WALL_HEIGHT - 0.84, 0);
+    group.add(glow);
+  }
 }
 
 function addGlassShell(target: THREE.Object3D, materials: LoungeMaterials) {
@@ -420,9 +633,27 @@ function addGlassShell(target: THREE.Object3D, materials: LoungeMaterials) {
   group.name = NIGHT_TECH_LOUNGE_OBJECT_NAMES.glass;
   target.add(group);
 
-  addGlassWall(group, new THREE.Vector3(0, 1.55, -3.05), new THREE.Vector3(9.5, 3.1, 0.08), materials.glass, materials.frame);
-  addGlassWall(group, new THREE.Vector3(-4.75, 1.55, 0), new THREE.Vector3(0.08, 3.1, 6.2), materials.glass, materials.frame);
-  addGlassWall(group, new THREE.Vector3(4.75, 1.55, 0), new THREE.Vector3(0.08, 3.1, 6.2), materials.glass, materials.frame);
+  addGlassWall(
+    group,
+    new THREE.Vector3(0, LOUNGE_WALL_CENTER_Y, -LOUNGE_HALF_DEPTH),
+    new THREE.Vector3(LOUNGE_WIDTH, LOUNGE_WALL_HEIGHT, 0.08),
+    materials.glass,
+    materials.frame
+  );
+  addGlassWall(
+    group,
+    new THREE.Vector3(-LOUNGE_HALF_WIDTH, LOUNGE_WALL_CENTER_Y, 0),
+    new THREE.Vector3(0.08, LOUNGE_WALL_HEIGHT, LOUNGE_DEPTH),
+    materials.glass,
+    materials.frame
+  );
+  addGlassWall(
+    group,
+    new THREE.Vector3(LOUNGE_HALF_WIDTH, LOUNGE_WALL_CENTER_Y, 0),
+    new THREE.Vector3(0.08, LOUNGE_WALL_HEIGHT, LOUNGE_DEPTH),
+    materials.glass,
+    materials.frame
+  );
 }
 
 function addFloorLightGuides(target: THREE.Object3D, materials: LoungeMaterials) {
@@ -431,13 +662,13 @@ function addFloorLightGuides(target: THREE.Object3D, materials: LoungeMaterials)
   target.add(group);
 
   for (const x of [-2.55, -0.85, 0.85, 2.55]) {
-    const guide = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.018, 3.6), materials.neon);
-    guide.position.set(x, 0.035, -0.2);
+    const guide = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.018, 3.6 * LOUNGE_ROOM_SCALE), materials.neon);
+    guide.position.set(x * LOUNGE_ROOM_SCALE, 0.035, -0.2 * LOUNGE_ROOM_SCALE);
     group.add(guide);
   }
 
-  const stageLine = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.018, 0.05), materials.neonPink);
-  stageLine.position.set(0, 0.04, 1.72);
+  const stageLine = new THREE.Mesh(new THREE.BoxGeometry(6.4 * LOUNGE_ROOM_SCALE, 0.018, 0.05), materials.neonPink);
+  stageLine.position.set(0, 0.04, 1.72 * LOUNGE_ROOM_SCALE);
   group.add(stageLine);
 }
 
@@ -495,29 +726,117 @@ function addQuizDisplayWall(target: THREE.Object3D, materials: LoungeMaterials) 
   group.name = NIGHT_TECH_LOUNGE_OBJECT_NAMES.displayWall;
   target.add(group);
 
-  const screenGlow = new THREE.Mesh(new THREE.BoxGeometry(3.35, 1.92, 0.05), materials.neon);
-  screenGlow.position.set(0, 1.25, 2.28);
-  screenGlow.rotation.y = Math.PI;
-  group.add(screenGlow);
+  const screenFrame = new THREE.Mesh(new THREE.BoxGeometry(6.7, 3.84, 0.05), materials.frame);
+  screenFrame.position.set(0, 2.2, 2.28 * LOUNGE_ROOM_SCALE);
+  screenFrame.rotation.y = Math.PI;
+  group.add(screenFrame);
 
-  const panel = new THREE.Mesh(new THREE.BoxGeometry(3.0, 1.65, 0.14), materials.display);
-  panel.position.set(0, 1.25, 2.22);
+  const panel = new THREE.Mesh(new THREE.BoxGeometry(6.0, 3.3, 0.14), materials.display);
+  panel.position.set(0, 2.2, 2.22 * LOUNGE_ROOM_SCALE);
   panel.rotation.y = Math.PI;
   group.add(panel);
 
-  const header = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.12, 0.08), materials.neon);
-  header.position.set(0, 1.92, 2.15);
-  group.add(header);
-
-  for (const x of [-1.35, 1.35]) {
-    const sideLight = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.32, 0.08), materials.neonPink);
-    sideLight.position.set(x, 1.25, 2.14);
-    group.add(sideLight);
-  }
-
-  const stand = new THREE.Mesh(new THREE.BoxGeometry(3.15, 0.34, 0.5), materials.floorTrim);
-  stand.position.set(0, 0.25, 2.58);
+  const stand = new THREE.Mesh(new THREE.BoxGeometry(6.3, 0.34, 0.75), materials.floorTrim);
+  stand.position.set(0, 0.25, 2.58 * LOUNGE_ROOM_SCALE);
   group.add(stand);
+
+  addCeilingCameraModel(group, materials);
+  return panel;
+}
+
+function addCeilingCameraModel(target: THREE.Object3D, materials: LoungeMaterials) {
+  const cameraBody = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.2, 0.28), materials.frame);
+  cameraBody.position.set(0, LOUNGE_WALL_HEIGHT - 0.55, 2.58 * LOUNGE_ROOM_SCALE);
+  target.add(cameraBody);
+
+  const cameraLens = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.09, 0.09, 0.12, 18),
+    new THREE.MeshStandardMaterial({
+      color: "#152238",
+      roughness: 0.25,
+      metalness: 0.28
+    })
+  );
+  cameraLens.position.set(0, LOUNGE_WALL_HEIGHT - 0.58, 2.42 * LOUNGE_ROOM_SCALE);
+  cameraLens.rotation.x = Math.PI / 2;
+  target.add(cameraLens);
+}
+
+function createSurveillanceCamera() {
+  const camera = new THREE.PerspectiveCamera(58, 16 / 9, 0.1, 120);
+  camera.position.set(0, LOUNGE_WALL_HEIGHT - 0.45, LOUNGE_HALF_DEPTH - 0.75);
+  camera.lookAt(0, 0.55, -1.1 * LOUNGE_ROOM_SCALE);
+  return camera;
+}
+
+function renderSurveillanceFeed(
+  renderer: THREE.WebGLRenderer,
+  scene: THREE.Scene,
+  screen: THREE.Mesh,
+  camera: THREE.Camera,
+  target: THREE.WebGLRenderTarget
+) {
+  const previousTarget = renderer.getRenderTarget();
+  screen.visible = false;
+  renderer.setRenderTarget(target);
+  renderer.render(scene, camera);
+  renderer.setRenderTarget(previousTarget);
+  screen.visible = true;
+}
+
+function renderRankingProjectionTexture(projection: TelevisionProjection) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1024;
+  canvas.height = 576;
+  const context = canvas.getContext("2d");
+  if (!context) return new THREE.CanvasTexture(canvas);
+
+  const gradient = context.createLinearGradient(0, 0, canvas.width, canvas.height);
+  gradient.addColorStop(0, "#f8fcff");
+  gradient.addColorStop(1, "#dff4ff");
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, canvas.width, canvas.height);
+
+  context.fillStyle = "rgba(56, 189, 248, 0.18)";
+  context.fillRect(0, 0, canvas.width, 92);
+  context.fillStyle = "#0f3148";
+  context.font = "800 48px sans-serif";
+  context.textAlign = "center";
+  context.fillText("最終分數排名", canvas.width / 2, 62);
+
+  projection.rankings.slice(0, 4).forEach((entry, index) => {
+    const y = 142 + index * 92;
+    context.fillStyle = index === 0 ? "rgba(250, 204, 21, 0.3)" : "rgba(255, 255, 255, 0.68)";
+    context.strokeStyle = index === 0 ? "rgba(234, 179, 8, 0.74)" : "rgba(56, 189, 248, 0.34)";
+    context.lineWidth = 4;
+    context.beginPath();
+    context.roundRect(120, y, 784, 68, 18);
+    context.fill();
+    context.stroke();
+
+    context.fillStyle = index === 0 ? "#a16207" : "#0f86a8";
+    context.font = "900 36px sans-serif";
+    context.textAlign = "left";
+    context.fillText(`#${index + 1}`, 156, y + 46);
+
+    context.fillStyle = "#1f3142";
+    context.font = "800 34px sans-serif";
+    context.fillText(entry.nickname, 260, y + 45);
+
+    context.fillStyle = "#0f3148";
+    context.font = "900 34px sans-serif";
+    context.textAlign = "right";
+    context.fillText(`${entry.score} 分`, 850, y + 45);
+  });
+
+  context.fillStyle = "rgba(31, 49, 66, 0.72)";
+  context.font = "700 24px sans-serif";
+  context.textAlign = "center";
+  context.fillText("30 秒後回到大廳即時鏡頭", canvas.width / 2, 530);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
 }
 
 function addGlassWall(
@@ -584,7 +903,7 @@ function createSeatMarkers(scene: THREE.Scene) {
     const mesh = new THREE.Mesh(
       new THREE.CylinderGeometry(0.32, 0.32, 0.025, 28),
       new THREE.MeshStandardMaterial({
-        color: "#102033",
+        color: "#eef7ff",
         emissive: NIGHT_TECH_LOUNGE_PALETTE.primaryNeon,
         emissiveIntensity: 0.25,
         roughness: 0.35
@@ -615,7 +934,7 @@ function updateSeatMarkers(
       material.emissive.set("#10b981");
       material.emissiveIntensity = 0.55;
     } else {
-      material.color.set("#102033");
+      material.color.set("#eef7ff");
       material.emissive.set(NIGHT_TECH_LOUNGE_PALETTE.primaryNeon);
       material.emissiveIntensity = 0.25;
     }
@@ -649,6 +968,14 @@ function syncAvatars(scene: THREE.Scene, avatars: Map<string, AvatarObjects>, pl
     avatar.group.position.set(player.pose.x, 0, player.pose.z);
     avatar.group.rotation.y = player.pose.rotation;
     avatar.label.position.set(0, 1.65, 0);
+  }
+}
+
+function setLocalAvatarVisibility(avatars: Map<string, AvatarObjects>, localPlayerId: string | null, visible: boolean) {
+  if (!localPlayerId) return;
+  const avatar = avatars.get(localPlayerId);
+  if (avatar) {
+    avatar.group.visible = visible;
   }
 }
 
@@ -706,10 +1033,10 @@ function createLabelTexture(text: string): THREE.CanvasTexture {
   canvas.height = 64;
   const context = canvas.getContext("2d");
   if (context) {
-    context.fillStyle = "rgba(24, 33, 47, 0.88)";
+    context.fillStyle = "rgba(255, 255, 255, 0.86)";
     context.roundRect(8, 10, 240, 44, 12);
     context.fill();
-    context.fillStyle = "#ffffff";
+    context.fillStyle = "#1f3142";
     context.font = "700 24px sans-serif";
     context.textAlign = "center";
     context.textBaseline = "middle";
@@ -718,10 +1045,21 @@ function createLabelTexture(text: string): THREE.CanvasTexture {
   return new THREE.CanvasTexture(canvas);
 }
 
-function updateCamera(camera: THREE.PerspectiveCamera, pose: PlayerPose, yaw: number) {
-  const offset = new THREE.Vector3(Math.sin(yaw) * -CAMERA_DISTANCE, CAMERA_HEIGHT, Math.cos(yaw) * -CAMERA_DISTANCE);
-  camera.position.set(pose.x + offset.x, CAMERA_HEIGHT, pose.z + offset.z);
-  camera.lookAt(pose.x, 0.8, pose.z);
+function updateCamera(camera: THREE.PerspectiveCamera, pose: PlayerPose, yaw: number, pitch: number) {
+  const horizontalLookDistance = Math.cos(pitch) * FIRST_PERSON_CAMERA_SETTINGS.lookDistance;
+  camera.position.set(pose.x, FIRST_PERSON_CAMERA_SETTINGS.height, pose.z);
+  camera.lookAt(
+    pose.x + Math.sin(yaw) * horizontalLookDistance,
+    FIRST_PERSON_CAMERA_SETTINGS.height + Math.sin(pitch) * FIRST_PERSON_CAMERA_SETTINGS.lookDistance,
+    pose.z + Math.cos(yaw) * horizontalLookDistance
+  );
+}
+
+function clampPitch(pitch: number) {
+  return Math.min(
+    FIRST_PERSON_CAMERA_SETTINGS.maxPitch,
+    Math.max(FIRST_PERSON_CAMERA_SETTINGS.minPitch, pitch)
+  );
 }
 
 function findNearbySeat(player: Player, room: PublicRoom): number | null {

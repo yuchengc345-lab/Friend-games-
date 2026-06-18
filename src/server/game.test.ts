@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GameStore } from "./game.js";
 import { QUESTION_BANK } from "../shared/questions.js";
+import type { Question } from "../shared/types.js";
 
 describe("GameStore", () => {
   it("creates a room with a host and a 6-character room code", () => {
@@ -12,6 +13,16 @@ describe("GameStore", () => {
     expect(result.player.isHost).toBe(true);
     expect(result.room.players).toHaveLength(1);
     expect(result.room.players[0].nickname).toBe("Host");
+  });
+
+  it("spawns lobby players at the midpoint between the two middle sofas", () => {
+    const store = new GameStore(QUESTION_BANK, { now: () => 1000 });
+    const created = store.createRoom("socket-host", "Host");
+    const joined = store.joinRoom(created.room.code, "socket-2", "Two");
+
+    const spawnPose = { x: 0, z: -3.75, rotation: 0 };
+    expect(created.player.pose).toEqual(spawnPose);
+    expect(joined.player.pose).toEqual(spawnPose);
   });
 
   it("accepts up to 4 players and rejects a fifth player", () => {
@@ -130,6 +141,48 @@ describe("GameStore", () => {
     expect(question.room.totalQuestions).toBe(5);
   });
 
+  it("lets the host choose a question category and only draws questions from it", () => {
+    const categoryQuestions: Question[] = [
+      ...Array.from({ length: 6 }, (_value, index) => ({
+        id: `science-${index}`,
+        category: "科學" as const,
+        prompt: `科學題目 ${index}`,
+        options: ["正確", "錯誤一", "錯誤二", "錯誤三"] as [string, string, string, string],
+        correctIndex: 0
+      })),
+      ...Array.from({ length: 6 }, (_value, index) => ({
+        id: `literature-${index}`,
+        category: "文學" as const,
+        prompt: `文學題目 ${index}`,
+        options: ["正確", "錯誤一", "錯誤二", "錯誤三"] as [string, string, string, string],
+        correctIndex: 0
+      }))
+    ];
+    const store = new GameStore(categoryQuestions, { now: () => 1000, random: () => 0 });
+    const created = store.createRoom("socket-host", "Host");
+    store.joinRoom(created.room.code, "socket-2", "Two");
+
+    const configured = store.setQuestionCategory(created.room.code, "socket-host", "科學");
+    expect(configured.questionCategory).toBe("科學");
+
+    store.setQuestionCount(created.room.code, "socket-host", 5);
+    store.sitPlayer(created.room.code, "socket-host", 0);
+    store.sitPlayer(created.room.code, "socket-2", 1);
+
+    let question = store.startGame(created.room.code, "socket-host");
+    expect(question.question.category).toBe("科學");
+    expect(question.room.questionCategory).toBe("科學");
+    expect(question.room.totalQuestions).toBe(5);
+
+    for (let index = 1; index < 5; index += 1) {
+      store.finishQuestion(created.room.code);
+      const next = store.nextQuestion(created.room.code, "socket-host");
+      if (!("question" in next)) throw new Error("Expected another category question");
+      question = next;
+      expect(question.question.category).toBe("科學");
+    }
+  });
+
   it("sorts final rankings by total score descending", () => {
     let now = 1000;
     const store = new GameStore(QUESTION_BANK, { now: () => now });
@@ -195,13 +248,13 @@ describe("GameStore", () => {
     const moved = store.updatePlayerPose(created.room.code, "socket-host", { x: 99, z: -99, rotation: 1.25 });
     const movedHost = moved.players.find((player) => player.id === "socket-host");
 
-    expect(movedHost?.pose).toEqual({ x: 4.2, z: -2.4, rotation: 1.25 });
+    expect(movedHost?.pose).toEqual({ x: 12.6, z: -7.2, rotation: 1.25 });
 
     store.sitPlayer(created.room.code, "socket-host", 0);
     const seatedMove = store.updatePlayerPose(created.room.code, "socket-host", { x: 1.5, z: 1.5, rotation: 0 });
     const seatedHost = seatedMove.players.find((player) => player.id === "socket-host");
 
-    expect(seatedHost?.pose).toEqual({ x: -2.25, z: -1.25, rotation: Math.PI });
+    expect(seatedHost?.pose).toEqual({ x: -6.75, z: -3.75, rotation: Math.PI });
   });
 
   it("releases a player's sofa seat when they disconnect", () => {
@@ -265,6 +318,53 @@ describe("GameStore", () => {
     expect(lobby.lobbyMode).toBe("living-room");
     expect(lobby.players.every((player) => player.score === 0 && !player.seated)).toBe(true);
     expect(lobby.seats.every((seat) => seat.occupantId === null)).toBe(true);
+    expect(lobby.players.map((player) => player.pose)).toEqual([
+      { x: 0, z: -3.75, rotation: 0 },
+      { x: 0, z: -3.75, rotation: 0 }
+    ]);
+  });
+
+  it("returns a finished game to the living room with a temporary television ranking projection", () => {
+    let now = 1000;
+    const store = new GameStore(QUESTION_BANK, { now: () => now });
+    const created = store.createRoom("socket-host", "Host");
+    store.joinRoom(created.room.code, "socket-2", "Two");
+    store.setQuestionCount(created.room.code, "socket-host", 5);
+    store.sitPlayer(created.room.code, "socket-host", 0);
+    store.sitPlayer(created.room.code, "socket-2", 1);
+
+    let question = store.startGame(created.room.code, "socket-host");
+    let finalRankings = question.room.rankings;
+    for (let round = 0; round < 5; round += 1) {
+      now += 500;
+      store.submitAnswer(created.room.code, "socket-host", question.correctIndex);
+      now += 500;
+      store.submitAnswer(created.room.code, "socket-2", question.correctIndex);
+      now += 10000;
+      const results = store.finishQuestion(created.room.code);
+      finalRankings = results.rankings;
+      if (round < 4) {
+        now += 1000;
+        const next = store.nextQuestion(created.room.code, "socket-host");
+        if (!("question" in next)) {
+          throw new Error("Expected another question");
+        }
+        question = next;
+      }
+    }
+
+    expect(finalRankings[0].score).toBeGreaterThan(0);
+    const lobby = store.returnFinishedGameToLivingRoomWithProjection(created.room.code, finalRankings, 43000);
+
+    expect(lobby.status).toBe("lobby");
+    expect(lobby.lobbyMode).toBe("living-room");
+    expect(lobby.players.every((player) => player.score === 0 && !player.seated)).toBe(true);
+    expect(lobby.televisionProjection).toEqual({
+      mode: "rankings",
+      rankings: finalRankings,
+      expiresAt: 43000
+    });
+    expect(lobby.televisionProjection?.rankings[0].score).toBeGreaterThan(0);
   });
 
   it("restarts a finished game in the same room with the same players and reset scores", () => {
